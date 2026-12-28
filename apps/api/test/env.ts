@@ -10,6 +10,9 @@ export const APP_URL = `postgresql://nearby_app:local-dev-only@${PG}/nearby_test
 export const testEnv = parseEnv({
   NODE_ENV: 'test',
   LOG_LEVEL: 'silent',
+  AUTH_SECRET: 'test-auth-secret-0123456789abcdefghijkl',
+  PHONE_HASH_KEY: 'test-phone-key-0123456789abcdefghijklmn',
+  OTP_SENDER: 'development',
   DATABASE_URL: APP_URL,
   REDIS_URL: `redis://:local-dev-only@${REDIS}/1`,
 });

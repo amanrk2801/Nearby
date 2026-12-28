@@ -81,7 +81,7 @@ nearby-social/
 ├── apps/
 │   ├── mobile/
 │   │   ├── app/                 # Expo Router routes only
-│   │   │   ├── (auth)/          # welcome, phone, otp
+│   │   │   ├── (auth)/          # welcome, phone, code
 │   │   │   ├── (onboarding)/    # profile, photos, interests, intent, consent
 │   │   │   ├── (tabs)/          # nearby, matches, profile
 │   │   │   ├── chat/[id].tsx
@@ -98,7 +98,7 @@ nearby-social/
 │   │   ├── migrations/
 │   │   └── test/
 │   └── admin/                   # minimal moderation queue, before beta
-├── packages/                    # geo and constants are added when first needed
+├── packages/                    # api-client, geo and constants are added when first needed
 │   ├── contracts/               # Zod request/response/socket schemas + types
 │   ├── api-client/              # typed client built from contracts
 │   ├── geo/                     # grid snapping, shared and tested
@@ -107,13 +107,16 @@ nearby-social/
 ├── infrastructure/{docker,deployment}/
 └── docs/{architecture,database,api,product}/
 ```
-Rules: `contracts` never imports from `api`, so database models cannot reach the app. Responses are parsed through their contract before sending, which strips unlisted fields. Server data lives in TanStack Query; Zustand holds only local UI state.
+Rules: `contracts` never imports from `api`, so database models cannot reach the app. Responses are parsed through their contract before sending, which strips unlisted fields. Server data lives in TanStack Query; Zustand holds only local UI state. The API client lives in `apps/mobile/src/services` until the admin app needs it too.
 
 ## Mobile design direction
 - Three tabs: **Nearby**, **Matches**, **Profile**. Notifications open from a bell; settings sit under Profile.
 - Nearby has three states: *off* (one large switch, duration, radius, intent), *on* (card deck with a countdown and an always-visible off switch), and *empty*. Empty is designed first because early users will see it often. It says plainly that nobody eligible is nearby and offers a wider radius.
 - Cards lead with the photo, then name and age, shared intents, distance band, verified badge and shared interests.
-- Calm, warm neutral surfaces with one accent colour; light and dark themes. Block and report are always at most two taps away.
+- Deep indigo surfaces with marigold as the only accent, used for the one main action or a live state; light and dark themes follow the phone. Headings use Baloo 2 and text uses Mukta: both include Devanagari, so Marathi and Hindi need no new fonts.
+- The welcome grid shows the idea behind the app: people appear as lit cells, never as pins. It stays still when the phone asks for reduced motion.
+- The app icon and splash image are provisional.
+- Block and report are always at most two taps away.
 
 ## Operations
 - Environments: local (Docker Compose), staging, production, in separate AWS accounts. Seed scripts refuse to run in production.

@@ -1,5 +1,6 @@
 import { type INestApplication, VersioningType } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
@@ -9,7 +10,10 @@ import type { Env } from './config/env.js';
 
 /** Builds the app exactly as production runs it, so tests exercise the same setup. */
 export async function createApp(env: Env, overrides?: AppOverrides): Promise<INestApplication> {
-  const app = await NestFactory.create(AppModule.forRoot(env, overrides), { bufferLogs: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(env, overrides), {
+    bufferLogs: true,
+  });
+  app.set('trust proxy', env.TRUST_PROXY_HOPS);
   app.useLogger(app.get(Logger));
   app.use(requestId);
   app.use(helmet());
@@ -21,6 +25,10 @@ export async function createApp(env: Env, overrides?: AppOverrides): Promise<INe
 }
 
 export function describeApi(app: INestApplication): OpenAPIObject {
-  const config = new DocumentBuilder().setTitle('Nearby API').setVersion('1').build();
+  const config = new DocumentBuilder()
+    .setTitle('Nearby API')
+    .setVersion('1')
+    .addBearerAuth()
+    .build();
   return SwaggerModule.createDocument(app, config);
 }

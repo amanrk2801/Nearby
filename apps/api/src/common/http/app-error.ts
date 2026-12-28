@@ -9,6 +9,10 @@ const STATUS: Record<ErrorCode, number> = {
   CONFLICT: 409,
   PAYLOAD_TOO_LARGE: 413,
   RATE_LIMITED: 429,
+  OTP_INCORRECT: 400,
+  OTP_EXPIRED: 400,
+  ACCOUNT_BANNED: 403,
+  UNAVAILABLE: 503,
   INTERNAL: 500,
 };
 
@@ -20,7 +24,7 @@ export class AppError extends Error {
   constructor(
     readonly code: ErrorCode,
     message: string,
-    readonly fields?: FieldProblem[],
+    readonly details: { fields?: FieldProblem[]; retryAfterSeconds?: number } = {},
   ) {
     super(message);
     this.status = STATUS[code];

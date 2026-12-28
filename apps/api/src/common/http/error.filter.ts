@@ -35,12 +35,15 @@ export class ErrorFilter implements ExceptionFilter {
       response.destroy();
       return;
     }
+    if (error.details.retryAfterSeconds !== undefined) {
+      response.setHeader('Retry-After', error.details.retryAfterSeconds);
+    }
     const body: ErrorResponse = {
       error: {
         code: error.code,
         message: error.message,
         requestId: request.id as string,
-        ...(error.fields && { fields: error.fields }),
+        ...error.details,
       },
     };
     response.status(error.status).json(body);

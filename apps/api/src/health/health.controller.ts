@@ -27,7 +27,7 @@ export class HealthController {
 
   /** The process is running. Does not touch dependencies, so an outage cannot cause restarts. */
   @Get('live')
-  @ApiContract({ summary: 'Is the process running?', response: livenessSchema })
+  @ApiContract({ summary: 'Is the process running?', access: 'public', response: livenessSchema })
   live(): Liveness {
     return { status: 'ok' };
   }
@@ -36,6 +36,7 @@ export class HealthController {
   @Get('ready')
   @ApiContract({
     summary: 'Can the process serve traffic?',
+    access: 'public',
     response: readinessSchema,
     alsoReturns: { 503: 'A dependency is down' },
   })

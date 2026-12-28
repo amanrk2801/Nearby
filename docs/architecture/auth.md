@@ -1,6 +1,6 @@
 # Authentication and Authorization
 
-Status: approved 28 Dec 2026
+Status: approved 28 Dec 2026. Built in milestone 1.4, except the items under [Not built yet](#not-built-yet).
 
 ## Sign-in
 ```mermaid
@@ -10,7 +10,7 @@ sequenceDiagram
   participant Redis
   participant SMS as SMS provider
   participant DB as PostgreSQL
-  App->>API: otp/request (+91 number, device attestation)
+  App->>API: otp/request (+91 number)
   API->>Redis: rate limits, store keyed hash of code (5 min)
   API->>SMS: send code
   API-->>App: 202 (always the same)
@@ -29,26 +29,41 @@ sequenceDiagram
 ## Tokens
 | | Access | Refresh |
 |---|---|---|
-| Form | Signed JWT: `sub`, `sid`, `exp` | 256-bit random value |
+| Form | Signed JWT (HS256): `sub`, `sid`, `exp` | Session ID, a dot, then a 256-bit secret |
 | Life | 10 minutes | 60 days, renewed on use |
 | On the phone | Memory | `expo-secure-store` |
-| On the server | Not stored | SHA-256 hash only |
+| On the server | Not stored | SHA-256 hash of the secret only |
 
-- **Theft detection.** Each refresh replaces the token. If an old one is used again, the whole session is revoked. A short grace window lets the app retry after losing a response.
-- **Immediate cut-off.** Logout, suspension and ban write the `sid` to a Redis revocation list for 10 minutes, disconnect sockets and delete the Nearby session.
+- **Theft detection.** Each refresh replaces the token. If an old one is used again, the whole session is revoked.
+- **Lost responses.** Each token's successor is derived from it with a server key (HMAC), so an app that repeats the last refresh within 60 seconds gets the same answer instead of being signed out. Nothing extra is stored, and only the immediately previous token qualifies.
+- **Immediate cut-off.** Every authenticated request reads the session and account state from PostgreSQL, by primary key. Logout, suspension and ban therefore apply to the next request, with no second list in Redis to keep in step. When sockets and Nearby sessions exist, the same actions must also close those.
 - **No profile data in the JWT**, so it cannot go stale or leak.
-- If Redis is down, sign-in and discovery fail closed. Refresh still works from PostgreSQL.
+- If Redis is down, sign-in fails closed. Refresh and signed-in requests still work from PostgreSQL.
+- Changing `AUTH_SECRET` signs everyone out. Changing `PHONE_HASH_KEY` breaks recognition of banned numbers.
 
 ## OTP risks
 | Risk | Control |
 |---|---|
-| Paid-SMS fraud | +91 only, limits per number, IP and device, spend alarm, Play Integrity and App Attest |
-| Guessing | 6 digits, 5 attempts, 5 minutes |
+| Paid-SMS fraud | +91 only, limits per number and IP, daily ceiling for the whole service. Device attestation and a spend alarm are still to come |
+| Guessing | 6 digits, 5 attempts, 5 minutes. Checking and using up a code is one atomic Redis step |
+| Redis contents leaking | Only keyed hashes of numbers, IP addresses and codes |
 | Finding out who has an account | Identical responses |
 | Recycled phone number | Long-dormant account plus a new device requires a selfie check before access |
 | SIM swap | New-device sign-in alerts existing devices; exporting data asks for a fresh OTP |
 
 The provider sits behind an `OtpSender` interface. Compare MSG91 and at least one other on Pune delivery rate and price before choosing. Commercial SMS in India requires DLT registration of the business and message templates, so **start that now**.
+
+**Until then, `OTP_SENDER=development` prints the code in the API terminal.** Production refuses to start with it, so there is no production sign-in before a real sender exists.
+
+## Not built yet
+| Item | Needed before |
+|---|---|
+| SMS provider and spend alarm | Any tester outside the team |
+| Play Integrity and App Attest | Public launch |
+| Selfie check for recycled numbers; alerts for sign-ins on new devices | Beta |
+| Deleting expired sessions | Beta |
+
+Known limit: anyone can use up a number's daily codes by requesting them, which blocks that person's new sign-ins for up to a day. Existing sessions are unaffected. Attestation reduces this.
 
 ## Account states
 ```mermaid
@@ -65,8 +80,8 @@ stateDiagram-v2
 
 ## Authorization
 Every request passes the checks in this order, and access is denied by default:
-1. Valid token, `sid` not revoked.
-2. Account state allows the action. Suspended users can still appeal, export and delete.
+1. Valid token, and the session is still open.
+2. Account state allows the action, set by `access` in the endpoint's contract: `public`, `signed-in` or `active`. Suspended users can still appeal, export and delete.
 3. Ownership or relationship, enforced inside the SQL query rather than after loading:
 
 | Resource | Rule |

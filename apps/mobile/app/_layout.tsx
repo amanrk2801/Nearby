@@ -1,14 +1,65 @@
+import { Baloo2_700Bold } from '@expo-google-fonts/baloo-2/700Bold';
+import { Mukta_400Regular } from '@expo-google-fonts/mukta/400Regular';
+import { Mukta_600SemiBold } from '@expo-google-fonts/mukta/600SemiBold';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { useHeaderOptions } from '@/components/header';
+import { ApiError, restoreSession } from '@/services/api';
+import { useSession } from '@/store/session';
 
-const queryClient = new QueryClient();
+void SplashScreen.preventAutoHideAsync();
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      // Retrying helps only when nothing answered; the API means what it says.
+      retry: (count, error) => count < 1 && error instanceof ApiError && error.code === 'NETWORK',
+    },
+  },
+});
+
+// One person's data must not stay in memory for the next person who signs in.
+useSession.subscribe(({ status }) => {
+  if (status === 'signed-out') queryClient.clear();
+});
 
 export default function RootLayout() {
+  const header = useHeaderOptions();
+  const status = useSession((state) => state.status);
+  const [fontsLoaded, fontError] = useFonts({
+    Baloo2_700Bold,
+    Mukta_400Regular,
+    Mukta_600SemiBold,
+  });
+  const ready = status !== 'starting' && (fontsLoaded || fontError !== null);
+
+  useEffect(() => {
+    void restoreSession();
+  }, []);
+  useEffect(() => {
+    if (ready) void SplashScreen.hideAsync();
+  }, [ready]);
+  if (!ready) return null;
+
   return (
     <QueryClientProvider client={queryClient}>
       <StatusBar style="auto" />
-      <Stack screenOptions={{ headerShown: false }} />
+      <Stack screenOptions={{ ...header, headerShown: false }}>
+        <Stack.Protected guard={status === 'signed-out'}>
+          <Stack.Screen name="(auth)" />
+        </Stack.Protected>
+        <Stack.Protected guard={status === 'signed-in'}>
+          <Stack.Screen name="(tabs)" />
+        </Stack.Protected>
+        <Stack.Protected guard={__DEV__}>
+          <Stack.Screen name="status" options={{ headerShown: true }} />
+        </Stack.Protected>
+      </Stack>
     </QueryClientProvider>
   );
 }

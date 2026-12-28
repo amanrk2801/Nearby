@@ -7,9 +7,10 @@ Every handler declares its contract once:
 
 ```ts
 @Post()
-@ApiContract({ summary: 'Like or pass', body: swipeRequestSchema, response: swipeResponseSchema })
+@ApiContract({ summary: 'Like or pass', access: 'active', body: swipeRequestSchema, response: swipeResponseSchema })
 create(@Body() body: SwipeRequest) { ... }
 ```
+- `access` says who may call it: `public`, `signed-in` (any account that is not banned or deleted) or `active` (finished onboarding, not suspended). It is required, so an endpoint cannot be left open by accident.
 - The request is validated against it. Input that is not declared is hidden from the handler.
 - The response is filtered by it, so a private field returned by mistake is removed.
 - The API documentation is generated from it (`/docs`, not served in production).
@@ -19,7 +20,7 @@ Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`
 
 ## Conventions
 - REST under `/v1`, JSON, bearer access token. OpenAPI is generated from `packages/contracts`.
-- Errors: `{ "error": { "code": "NEARBY_INACTIVE", "message": "...", "requestId": "..." } }`, plus `fields` for validation problems. The app branches on `code`.
+- Errors: `{ "error": { "code": "NEARBY_INACTIVE", "message": "...", "requestId": "..." } }`, plus `fields` for validation problems. `retryAfterSeconds` is included when waiting helps. The app branches on `code`.
 - Lists: `?cursor=&limit=` returning `{ items, nextCursor }`. Discovery uses the served deck instead.
 - A profile that is blocked, deleted or not visible always returns the same `404`, so its state cannot be probed.
 - Modules call each other's services, never each other's tables. Events such as `match.created` are emitted after commit.
@@ -50,7 +51,8 @@ Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`
 | `POST /v1/auth/otp/verify` | Exchange code for tokens |
 | `POST /v1/auth/refresh` · `POST /v1/auth/logout` | Rotate · end session |
 | `GET /v1/auth/sessions` · `DELETE /v1/auth/sessions/:id` | List devices · sign one out |
-| `GET /v1/me` · `PATCH /v1/me/profile` | Own profile |
+| `GET /v1/me` | Account state |
+| `GET /v1/me/profile` · `PATCH /v1/me/profile` | Own profile |
 | `PUT /v1/me/preferences` · `PUT /v1/me/interests` | Preferences · interests |
 | `POST /v1/me/photos/uploads` | Get presigned upload |
 | `POST /v1/me/photos/:id/complete` · `PUT /v1/me/photos/order` · `DELETE /v1/me/photos/:id` | Finish · reorder · remove |
@@ -123,8 +125,8 @@ To be tuned in beta.
 
 | Action | Limit |
 |---|---|
-| OTP request | 1 per 30 s and 5 per day per number; also per IP and device |
-| OTP attempts | 5 per code |
+| OTP request | 1 per 30 s and 5 per day per number; 60 per hour per IP; 1,000 per day in total |
+| OTP attempts | 5 per code; 200 per hour per IP |
 | Deck | 30 per 10 minutes |
 | Likes | 100 per day |
 | Messages | 30 per minute; 5 in a row to someone who has never replied |

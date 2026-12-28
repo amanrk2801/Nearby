@@ -36,6 +36,7 @@ class ProbeController {
   @Post('items/:id')
   @ApiContract({
     summary: 'Echo',
+    access: 'public',
     status: 201,
     params,
     query,
@@ -49,6 +50,7 @@ class ProbeController {
   @Get('undeclared')
   @ApiContract({
     summary: 'Reads input it did not declare',
+    access: 'public',
     response: z.object({ seen: z.boolean() }),
   })
   undeclared(@Query() q: unknown) {
@@ -61,26 +63,31 @@ class ProbeController {
   }
 
   @Get('wrong-response')
-  @ApiContract({ summary: 'Breaks its contract', response })
+  @ApiContract({ summary: 'Breaks its contract', access: 'public', response })
   wrong() {
     return { nome: PHONE };
   }
 
   @Get('hidden')
-  @ApiContract({ summary: 'Expected failure', response })
+  @ApiContract({ summary: 'Expected failure', access: 'public', response })
   hidden() {
     throw new AppError('NOT_FOUND', 'Profile not found');
   }
 
   @Post('duplicate')
-  @ApiContract({ summary: 'Real database failure', response: null })
+  @ApiContract({ summary: 'Real database failure', access: 'public', response: null })
   async duplicate() {
     const user = { phoneE164: PHONE, phoneHmac: Buffer.from('x') };
     await this.db.insert(users).values([user, user]);
   }
 
   @Get('careless-log')
-  @ApiContract({ summary: 'Logs things it should not', response: null, status: 204 })
+  @ApiContract({
+    summary: 'Logs things it should not',
+    access: 'public',
+    response: null,
+    status: 204,
+  })
   careless() {
     const logger = new Logger('Probe');
     logger.log({ phone: PHONE, user: { otp: '482913' } }, 'signing in');

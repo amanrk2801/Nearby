@@ -4,18 +4,20 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { spacing, useTheme } from '@/theme';
 import { fetchReadiness } from './fetch-readiness';
 
-/** Development screen proving the app, contracts and API work together. Replaced in 1.5. */
+/** Development screen proving the app, contracts and API work together. Shown in development only. */
 export function StatusScreen() {
   const theme = useTheme();
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isError, isFetching, refetch } = useQuery({
     queryKey: ['readiness'],
     queryFn: ({ signal }) => fetchReadiness(signal),
+    retry: false,
   });
 
   let message = 'Checking the API…';
-  if (isError) message = 'Cannot reach the API';
-  else if (!isPending) message = data.status === 'ok' ? 'API is ready' : 'API is unavailable';
-  const color = isPending
+  if (isError && !isFetching) message = 'Cannot reach the API';
+  else if (data && !isFetching)
+    message = data.status === 'ok' ? 'API is ready' : 'API is unavailable';
+  const color = isFetching
     ? theme.textMuted
     : data?.status === 'ok'
       ? theme.positive
@@ -31,6 +33,7 @@ export function StatusScreen() {
           {message}
         </Text>
         {data &&
+          !isError &&
           Object.entries(data.checks).map(([name, status]) => (
             <Text key={name} style={[styles.body, { color: theme.textMuted }]}>
               {name}: {status}
