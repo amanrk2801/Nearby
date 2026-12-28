@@ -1,0 +1,9 @@
+{
+  "extends": "@nearby/config/tsconfig/node.json",
+  "compilerOptions": {
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "types": ["node"]
+  },
+  "include": ["src", "test", "*.config.ts"]
+}

@@ -1,0 +1,22 @@
+packages:
+  - apps/*
+  - packages/*
+
+catalog:
+  '@types/node': ^24.0.0
+  eslint: ^10.17.0
+  prettier: ^3.10.3
+  turbo: ^2.11.17
+  # Held at 6.0: typescript-eslint supports <6.1 and Expo SDK 58 pins 6.0.
+  typescript: ~6.0.3
+  vitest: ^5.1.2
+  zod: ^4.6.7
+
+# Expo Router's optional web peer would otherwise resolve to a version that mismatches React.
+overrides:
+  react-dom: 19.3.0
+
+# Install scripts are off unless reviewed. These packages work from prebuilt binaries.
+allowBuilds:
+  '@parcel/watcher': false
+  esbuild: false

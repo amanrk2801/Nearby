@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+dist/
+.turbo/
+.expo/
+coverage/
+# Prose and generated migration metadata keep their own layout.
+*.md
+apps/api/migrations/meta/

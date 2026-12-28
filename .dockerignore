@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+**/.turbo
+**/.expo
+**/.env
+**/.env.*
+.git
+docs
+apps/mobile

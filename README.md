@@ -1,0 +1,57 @@
+# Nearby
+
+Real-time nearby social discovery for adults: dating, friendship and conversation. Design and decisions are in [docs/](docs/README.md).
+
+**State:** foundation only (milestones 1.1 and 1.2). There are no user features yet.
+
+## Set up
+You need Node.js 24, [pnpm](https://pnpm.io/installation) 11 and Docker.
+
+```bash
+pnpm install
+cp apps/api/.env.example apps/api/.env
+cp apps/mobile/.env.example apps/mobile/.env
+pnpm infra:up      # PostgreSQL + PostGIS and Redis in Docker
+pnpm db:migrate
+pnpm dev           # API on http://localhost:3000
+```
+Check it: `curl http://localhost:3000/health/ready` returns `"status":"ok"`.
+
+In a second terminal, run `pnpm mobile` and open the app in an iOS simulator, Android emulator or Expo Go. It shows whether it can reach the API. On an Android emulator or a real phone, first change `EXPO_PUBLIC_API_URL` as described in `apps/mobile/.env.example`.
+
+## Commands
+| Command | Does |
+|---|---|
+| `pnpm check` | Everything CI's first job runs: lint, types, unit tests, build, formatting |
+| `pnpm test:integration` | Tests against real PostGIS and Redis. **Empties the `nearby_test` database**, never `nearby` |
+| `pnpm format` | Format all files |
+| `pnpm infra:down` | Stop the containers and keep the data |
+
+## Layout
+| Path | Contents |
+|---|---|
+| `apps/api` | NestJS API and SQL migrations |
+| `apps/mobile` | Expo app: routes in `app/`, everything else in `src/` |
+| `packages/contracts` | Zod schemas shared by API and app |
+| `packages/config` | Shared TypeScript and ESLint settings |
+| `infrastructure` | Docker files and benchmarks |
+
+## Database changes
+1. `pnpm --filter @nearby/api db:new --name add_something` creates an empty SQL file in `apps/api/migrations`.
+2. Write the SQL by hand, then update `apps/api/src/database/schema` if the API uses those columns.
+3. `pnpm test:integration` applies all migrations from zero and compares both.
+
+Never edit a migration that has been merged. Add a new one.
+
+## Rules
+- Secrets never go in the repository. `EXPO_PUBLIC_` values are visible to anyone with the app.
+- The API validates its settings at start-up and refuses local passwords in production.
+- Shared tool versions live in the `catalog` in `pnpm-workspace.yaml`. For Expo packages use `npx expo install`, which picks compatible versions.
+- TypeScript stays on 6.0 until typescript-eslint and Expo support 7.
+
+## Troubleshooting
+| Problem | Fix |
+|---|---|
+| Port already in use | Set `NEARBY_PG_PORT` or `NEARBY_REDIS_PORT` before `pnpm infra:up`, and update `apps/api/.env` |
+| Changes to `infrastructure/docker/postgres` have no effect | They run only for a new volume. `docker compose -f infrastructure/docker/compose.yaml down -v` recreates it and **erases local data** |
+| Editor cannot find `@nearby/contracts` | `pnpm --filter @nearby/contracts build` |

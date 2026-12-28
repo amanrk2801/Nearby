@@ -1,0 +1,35 @@
+# Local development and CI only. Ports are bound to localhost and shifted from the defaults so
+# they do not clash with a PostgreSQL or Redis already installed on the machine.
+name: nearby
+
+services:
+  postgres:
+    image: postgis/postgis:18-3.6
+    environment:
+      POSTGRES_PASSWORD: local-dev-only
+    ports:
+      - '127.0.0.1:${NEARBY_PG_PORT:-5442}:5432'
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ./postgres/20-nearby.sql:/docker-entrypoint-initdb.d/20-nearby.sql:ro
+    healthcheck:
+      # Over TCP: the temporary server used during first-time setup listens on the socket only.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'nearby_owner', '-d', 'nearby_test']
+      interval: 2s
+      timeout: 3s
+      retries: 45
+
+  redis:
+    image: redis:8-alpine
+    # Everything in Redis is rebuildable, so nothing is written to disk.
+    command: ['redis-server', '--save', '', '--appendonly', 'no', '--requirepass', 'local-dev-only']
+    ports:
+      - '127.0.0.1:${NEARBY_REDIS_PORT:-6389}:6379'
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a local-dev-only --no-auth-warning ping | grep -q PONG']
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  postgres:
