@@ -13,12 +13,10 @@ import sharp from 'sharp';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
-import { DB, type Database } from '../src/database/database.module.js';
 import { TokenService } from '../src/modules/auth/token.service.js';
 import { photoKeys } from '../src/modules/media/photo-keys.js';
 import { PhotoProcessor } from '../src/modules/media/photo-processor.js';
 import { PhotoReviewService } from '../src/modules/media/photo-review.service.js';
-import { AccountStatusService } from '../src/modules/users/account-status.service.js';
 import { UsersService } from '../src/modules/users/users.service.js';
 import { startWorker } from '../src/start-worker.js';
 import { StorageService } from '../src/storage/storage.service.js';
@@ -294,7 +292,7 @@ describe('the worker', () => {
 
 describe('review', () => {
   it('decides once, after processing only, and records who did it', async () => {
-    const review = new PhotoReviewService(app.get<Database>(DB), app.get(AccountStatusService));
+    const review = app.get(PhotoReviewService);
     const { rows } = await db.query<{ id: string }>(
       `INSERT INTO staff_users (email, role) VALUES ('m@example.test', 'moderator') RETURNING id`,
     );

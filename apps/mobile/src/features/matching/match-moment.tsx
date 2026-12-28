@@ -28,10 +28,10 @@ export function MatchMoment({ match, onClose }: { match: Match; onClose: () => v
         Meet in a busy public place, and tell a friend where you are.
       </AppText>
       <Button
-        label="See your match"
+        label="Say hello"
         onPress={() => {
           onClose();
-          router.push({ pathname: '/match/[id]', params: { id: match.id } });
+          router.push({ pathname: '/chat/[id]', params: { id: match.id } });
         }}
       />
       <Button kind="quiet" label="Keep looking" onPress={onClose} />

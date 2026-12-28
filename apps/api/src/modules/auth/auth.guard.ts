@@ -2,17 +2,13 @@ import {
   type CanActivate,
   createParamDecorator,
   type ExecutionContext,
-  Inject,
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { UserStatus } from '@nearby/contracts';
-import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { Request } from 'express';
 import { AppError } from '../../common/http/app-error.js';
 import { CONTRACT, type Contract } from '../../common/http/contract.js';
-import { DB, type Database } from '../../database/database.module.js';
-import { authSessions, users } from '../../database/schema/index.js';
 import { TokenService } from './token.service.js';
 
 export interface Auth {
@@ -22,16 +18,12 @@ export interface Auth {
 }
 type AuthedRequest = Request & { auth?: Auth };
 
-/**
- * Applies the access level in @ApiContract to every request. The session and account are read from
- * the database each time, so signing out, suspension and bans take effect on the next request.
- */
+/** Applies the access level in @ApiContract to every request. */
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly tokens: TokenService,
-    @Inject(DB) private readonly db: Database,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -51,22 +43,7 @@ export class AuthGuard implements CanActivate {
 
   private async authenticate(header: string | undefined): Promise<Auth | null> {
     if (!header?.startsWith('Bearer ')) return null;
-    const claims = await this.tokens.readAccessToken(header.slice(7));
-    if (!claims) return null;
-    const [row] = await this.db
-      .select({ status: users.status })
-      .from(authSessions)
-      .innerJoin(users, eq(users.id, authSessions.userId))
-      .where(
-        and(
-          eq(authSessions.id, claims.sessionId),
-          eq(authSessions.userId, claims.userId),
-          isNull(authSessions.revokedAt),
-          gt(authSessions.expiresAt, sql`now()`),
-        ),
-      );
-    if (!row || row.status === 'banned' || row.status === 'deleted') return null;
-    return { ...claims, status: row.status };
+    return this.tokens.authenticate(header.slice(7));
   }
 }
 

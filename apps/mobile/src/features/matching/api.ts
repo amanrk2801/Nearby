@@ -1,5 +1,7 @@
 import {
   blocksSchema,
+  type Matches,
+  matchSchema,
   matchesSchema,
   matchProfileSchema,
   type ReportRequest,
@@ -7,6 +9,7 @@ import {
   swipeResponseSchema,
 } from '@nearby/contracts';
 import {
+  type InfiniteData,
   type QueryClient,
   useInfiniteQuery,
   useMutation,
@@ -29,6 +32,21 @@ export const useMatches = () =>
       }),
     getNextPageParam: (page) => page.nextCursor,
   });
+
+export function useMatch(id: string) {
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: [...MATCHES, id],
+    queryFn: ({ signal }) => request(`/v1/matches/${id}`, { response: matchSchema, signal }),
+    // Usually it was just opened from the list.
+    initialData: () =>
+      queryClient
+        .getQueryData<InfiniteData<Matches>>(MATCHES)
+        ?.pages.flatMap((page) => page.items)
+        .find((match) => match.id === id),
+    initialDataUpdatedAt: () => queryClient.getQueryState(MATCHES)?.dataUpdatedAt,
+  });
+}
 
 export const useMatchProfile = (id: string) =>
   useQuery({

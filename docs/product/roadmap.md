@@ -47,4 +47,8 @@ Tracked in [launch-dependencies.md](launch-dependencies.md).
 | 4.1 Swipes and match transaction | Done. Two likes at the same moment give exactly one match |
 | 4.2 Block and report | Done. Reports are stored with their evidence; the staff queue is 6.1 |
 | 4.3 Match list and unmatch, swipe deck, safety screens | Done |
-| 5.1 to 5.4 Chat | Next |
+| 5.1 Conversations and history | Done |
+| 5.2 Sockets, acknowledgements, reconnect | Done. The exit test runs in CI against two API instances |
+| 5.3 Read state and presence | Done |
+| 5.4 Push and preferences | Built up to the sender. Real pushes wait for Firebase (D4, D5) |
+| 6.1 to 6.4 Safety | Next |

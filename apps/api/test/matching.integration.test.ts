@@ -170,9 +170,12 @@ describe('matches', () => {
          FROM generate_series(1, 65) n RETURNING id
        ), p AS (INSERT INTO user_profiles (user_id, display_name, gender)
                 SELECT id, 'Someone', 'man' FROM people),
+       w AS (INSERT INTO user_preferences (user_id, intents, interested_in)
+             SELECT id, '{friendship}', '{woman}' FROM people),
        m AS (INSERT INTO matches (user_a, user_b, shared_intents)
-             SELECT least(id, $1), greatest(id, $1), '{friendship}' FROM people RETURNING id)
-       INSERT INTO conversations (match_id) SELECT id FROM m`,
+             SELECT least(id, $1), greatest(id, $1), '{friendship}' FROM people RETURNING id),
+       c AS (INSERT INTO conversations (match_id) SELECT id FROM m RETURNING id)
+       INSERT INTO conversation_members (conversation_id, user_id) SELECT id, $1 FROM c`,
       [asha.id],
     );
     const seen: string[] = [];

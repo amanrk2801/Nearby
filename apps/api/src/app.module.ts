@@ -9,6 +9,9 @@ import type { Env } from './config/env.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { ChatModule } from './modules/chat/chat.module.js';
+import { NotificationsModule } from './modules/notifications/notifications.module.js';
+import { RealtimeModule } from './modules/realtime/realtime.module.js';
 import { AuthGuard } from './modules/auth/auth.guard.js';
 import { DeletionModule } from './modules/deletion/deletion.module.js';
 import { DiscoveryModule } from './modules/discovery/discovery.module.js';
@@ -39,6 +42,7 @@ export class AppModule {
         DatabaseModule,
         RedisModule,
         StorageModule,
+        RealtimeModule,
         AuthModule,
         UsersModule,
         ProfilesModule,
@@ -48,6 +52,8 @@ export class AppModule {
         MatchesModule,
         SwipesModule,
         SafetyModule,
+        ChatModule,
+        NotificationsModule,
         ...(overrides.imports ?? []),
       ],
       controllers: [HealthController],

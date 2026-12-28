@@ -5,6 +5,7 @@ import { ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
 import { DB, type Database } from '../../database/database.module.js';
 import { authSessions, deletionRequests } from '../../database/schema/index.js';
+import { RealtimePublisher } from '../realtime/realtime.publisher.js';
 import { AccountStatusService } from '../users/account-status.service.js';
 
 /** Asking for deletion and changing one's mind. The worker does the erasing: AccountEraser. */
@@ -14,6 +15,7 @@ export class DeletionService {
     @Inject(ENV) private readonly env: Env,
     @Inject(DB) private readonly db: Database,
     private readonly status: AccountStatusService,
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   /** Hides the account and signs out every device at once. Repeating it changes nothing. */
@@ -38,6 +40,7 @@ export class DeletionService {
       return request.executeAfter;
     });
     await this.status.refresh(userId);
+    await this.realtime.recheck(userId);
     return executeAfter;
   }
 

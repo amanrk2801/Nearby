@@ -7,6 +7,7 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { radius, spacing, useTheme } from '@/theme';
 import { intentLabel } from '../account/intents';
+import { useOnline } from '../chat/chat-screen';
 import { useMatches } from './api';
 
 export function MatchesScreen() {
@@ -57,13 +58,18 @@ export function MatchesScreen() {
 function MatchRow({ match }: { match: Match }) {
   const theme = useTheme();
   const router = useRouter();
-  const { person } = match;
+  const { person, lastMessage, unread } = match;
+  const online = useOnline(person);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${person.displayName}, ${person.age}`}
+      accessibilityLabel={[
+        `${person.displayName}, ${person.age}`,
+        ...(online ? ['online'] : []),
+        ...(unread > 0 ? [`${unread} unread`] : []),
+      ].join(', ')}
       onPress={() => {
-        router.push({ pathname: '/match/[id]', params: { id: match.id } });
+        router.push({ pathname: '/chat/[id]', params: { id: match.id } });
       }}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
@@ -76,14 +82,35 @@ function MatchRow({ match }: { match: Match }) {
           />
         )}
       </View>
+      {online && (
+        <View
+          style={[
+            styles.online,
+            { backgroundColor: theme.positive, borderColor: theme.background },
+          ]}
+        />
+      )}
       <View style={styles.fill}>
         <AppText variant="strong">
           {person.displayName}, {person.age}
         </AppText>
-        <AppText variant="small" color="textMuted">
-          {match.sharedIntents.map(intentLabel).join(' · ')}
+        <AppText
+          variant={unread > 0 ? 'strong' : 'small'}
+          color={unread > 0 ? 'text' : 'textMuted'}
+          numberOfLines={1}
+        >
+          {lastMessage
+            ? `${lastMessage.senderId === person.id ? '' : 'You: '}${lastMessage.body}`
+            : match.sharedIntents.map(intentLabel).join(' · ')}
         </AppText>
       </View>
+      {unread > 0 && (
+        <View style={[styles.badge, { backgroundColor: theme.accent }]}>
+          <AppText variant="small" color="onAccent">
+            {unread > 99 ? '99+' : unread}
+          </AppText>
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -94,5 +121,22 @@ const styles = StyleSheet.create({
   empty: { flex: 1, justifyContent: 'center', gap: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 72 },
   pressed: { opacity: 0.6 },
+  online: {
+    position: 'absolute',
+    left: 50,
+    bottom: 4,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 3,
+  },
+  badge: {
+    minWidth: 26,
+    height: 26,
+    borderRadius: 13,
+    paddingHorizontal: spacing.xs,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   photo: { width: 64, height: 64, borderRadius: radius.lg, overflow: 'hidden' },
 });

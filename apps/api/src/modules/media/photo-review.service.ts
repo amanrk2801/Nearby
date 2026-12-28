@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, isNotNull } from 'drizzle-orm';
 import { DB, type Database } from '../../database/database.module.js';
 import { moderationActions, userPhotos } from '../../database/schema/index.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { AccountStatusService } from '../users/account-status.service.js';
 
 /** Decisions about photos by staff. The review screen that uses this arrives in milestone 6.1. */
@@ -10,6 +11,7 @@ export class PhotoReviewService {
   constructor(
     @Inject(DB) private readonly db: Database,
     private readonly status: AccountStatusService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   waiting() {
@@ -48,7 +50,9 @@ export class PhotoReviewService {
       return photo.userId;
     });
     // The first approved photo is what makes a complete account visible.
-    if (userId) await this.status.refresh(userId);
-    return userId !== null;
+    if (userId === null) return false;
+    await this.status.refresh(userId);
+    if (decision === 'reject') await this.notifications.add(userId, 'photo_rejected');
+    return true;
   }
 }

@@ -6,6 +6,7 @@ import { ApiContract } from '../../common/http/contract.js';
 import { type Auth, CurrentAuth } from '../auth/auth.guard.js';
 import { DiscoveryModule } from '../discovery/discovery.module.js';
 import { MatchesModule } from '../matches/matches.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 import { SwipesService } from './swipes.service.js';
 
 @ApiTags('swipes')
@@ -26,7 +27,7 @@ export class SwipesController {
 }
 
 @Module({
-  imports: [DiscoveryModule, MatchesModule],
+  imports: [DiscoveryModule, MatchesModule, NotificationsModule],
   controllers: [SwipesController],
   providers: [SwipesService],
 })

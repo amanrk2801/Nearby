@@ -1,14 +1,8 @@
-import { type ComponentRef, type ReactNode, useRef, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
-import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
-import { spacing, useTheme } from '@/theme';
+import { type ComponentRef, type ReactNode, useRef } from 'react';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import type { Edge } from 'react-native-safe-area-context';
+import { spacing } from '@/theme';
+import { KeyboardView } from './keyboard-view';
 
 interface Props {
   children: ReactNode;
@@ -20,12 +14,6 @@ interface Props {
 
 /** Scrolls when text is enlarged or the screen is small, so nothing is cut off. */
 export function Screen({ children, footer, edges = ['top', 'bottom', 'left', 'right'] }: Props) {
-  const theme = useTheme();
-  // KeyboardAvoidingView assumes it starts at the top of the window. Under a header it doesn't,
-  // and without this the keyboard would cover the footer by the header's height.
-  const root = useRef<ComponentRef<typeof View>>(null);
-  const [offset, setOffset] = useState(0);
-
   const viewport = useRef<ComponentRef<typeof View>>(null);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const scrolled = useRef(0);
@@ -39,39 +27,23 @@ export function Screen({ children, footer, edges = ['top', 'bottom', 'left', 'ri
     });
   };
   return (
-    <View
-      ref={root}
-      style={[styles.fill, { backgroundColor: theme.background }]}
-      onLayout={() => {
-        root.current?.measureInWindow((_x, y) => {
-          setOffset(y);
-        });
-      }}
-    >
-      <SafeAreaView edges={edges} style={styles.fill}>
-        <KeyboardAvoidingView
-          style={styles.fill}
-          keyboardVerticalOffset={offset}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    <KeyboardView edges={edges}>
+      <View ref={viewport} style={styles.fill} onLayout={revealFocusedInput}>
+        <ScrollView
+          ref={scroll}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          alwaysBounceVertical={false}
+          onScroll={(event) => {
+            scrolled.current = event.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={32}
         >
-          <View ref={viewport} style={styles.fill} onLayout={revealFocusedInput}>
-            <ScrollView
-              ref={scroll}
-              contentContainerStyle={styles.content}
-              keyboardShouldPersistTaps="handled"
-              alwaysBounceVertical={false}
-              onScroll={(event) => {
-                scrolled.current = event.nativeEvent.contentOffset.y;
-              }}
-              scrollEventThrottle={32}
-            >
-              {children}
-            </ScrollView>
-          </View>
-          {footer !== undefined && <View style={styles.footer}>{footer}</View>}
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </View>
+          {children}
+        </ScrollView>
+      </View>
+      {footer !== undefined && <View style={styles.footer}>{footer}</View>}
+    </KeyboardView>
   );
 }
 

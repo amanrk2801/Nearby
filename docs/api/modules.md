@@ -36,7 +36,8 @@ Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`
 | discovery | Nearby sessions, deck, later venues | location, profiles, blocks |
 | swipes | Like and pass | discovery, matches |
 | matches | Match, unmatch | – |
-| chat | Conversations, messages, socket gateway | matches |
+| chat | Conversations, messages | matches |
+| realtime | Socket, presence, events between containers | auth, matches |
 | safety | Block, report, evidence | matches, chat |
 | moderation | Queue, actions, verification results | reports, users |
 | notifications | Push, in-app list | – |
@@ -58,6 +59,7 @@ Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`
 | `GET /v1/me/photos` | Own photos with their state, and short-lived links |
 | `POST /v1/me/photos/uploads` | Get a signed link to upload to |
 | `POST /v1/me/photos/:id/complete` · `PUT /v1/me/photos/order` · `DELETE /v1/me/photos/:id` | Finish · reorder · remove |
+| `GET` and `PATCH /v1/me/settings` | Online status, read receipts, which pushes to get |
 | `GET /v1/consent-notice?purpose=` | The current notice and its version, per purpose |
 | `GET /v1/me/consents` · `POST /v1/me/consents` · `DELETE /v1/me/consents/:purpose` | List · grant · withdraw |
 | `POST /v1/me/verifications` | Start selfie check |
@@ -69,9 +71,11 @@ Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`
 | `GET /v1/nearby/session` · `DELETE /v1/nearby/session` | Status · stop |
 | `POST /v1/nearby/deck` | Next cards (POST because it records them as served) |
 | `POST /v1/swipes` | `{ targetId, direction }` returning `{ match: Match or null }` |
-| `GET /v1/matches` · `GET /v1/matches/:id/profile` · `DELETE /v1/matches/:id` | List · full profile · unmatch |
+| `GET /v1/matches` · `GET /v1/matches/:id` | List with last message and unread count · one match |
+| `GET /v1/matches/:id/profile` · `DELETE /v1/matches/:id` | Full profile · unmatch |
 | `GET /v1/conversations/:id/messages?beforeSeq=&afterSeq=` | History · catch up after reconnect |
-| `POST /v1/conversations/:id/messages` | Send without a socket |
+| `POST /v1/conversations/:id/messages` | Send |
+| `POST /v1/conversations/:id/read` | Mark read up to `seq` |
 | `POST /v1/blocks` · `DELETE /v1/blocks/:userId` · `GET /v1/blocks` | Block controls |
 | `POST /v1/reports` | Report; can also block |
 | `GET /v1/notifications` · `POST /v1/notifications/read` | In-app list |
@@ -89,17 +93,18 @@ PUT /v1/nearby/session
 The coordinates above are illustrative. The response never repeats the cell.
 
 ## Realtime (Socket.IO)
-WebSocket transport only, which removes the need for sticky sessions. The access token is checked at connection and the socket is dropped when it expires or the account is suspended.
+The phone writes everything over REST. The socket brings events to phones; the only thing a phone sends over it is "I am typing". One way to write means one place for rate limits, checks and retries.
+
+Path `/v1/realtime`, WebSocket transport only, which removes the need for sticky sessions. The access token is checked at connection. The socket closes when the token expires, at once on sign-out or deletion, and within 30 seconds for any other change to the account.
 
 | Direction | Event | Payload |
 |---|---|---|
-| to server | `message:send` | `conversationId, clientMessageId, body`; acknowledged with `seq, createdAt` |
-| to server | `conversation:read` | `conversationId, seq` |
 | to server | `typing` | `conversationId` |
 | to client | `message:new` | message |
-| to client | `conversation:read` | `conversationId, seq` |
-| to client | `match:new` / `match:ended` | match / `matchId` |
-| to client | `presence` | `matchId, online` (matches only, if enabled) |
+| to client | `conversation:read` | `conversationId, userId, seq` |
+| to client | `typing` | `conversationId` |
+| to client | `presence` | `userId, online` (matches only) |
+| to client | `match:new` · `match:ended` | `matchId` |
 | to client | `nearby:expired` | – |
 
 ```mermaid
@@ -107,19 +112,22 @@ sequenceDiagram
   participant A as Asha's phone
   participant API
   participant DB as PostgreSQL
+  participant W as Worker
   participant B as Ravi's phone
-  A->>API: message:send (clientMessageId)
+  A->>API: POST messages (clientMessageId)
   API->>DB: check match is live, take next seq, insert
   DB-->>API: committed, seq 42
-  API-->>A: ack seq 42
-  alt Ravi is connected
-    API->>B: message:new seq 42
-  else offline
-    API->>B: push "New message" via FCM
-  end
-  Note over B: On reconnect, fetch afterSeq = last seen
+  API-->>A: 201, seq 42
+  API-->>B: message:new seq 42, if connected
+  API->>W: queue a push
+  W-->>B: "New message", unless online, already read or switched off
+  Note over B: On reconnect or a gap in seq, fetch afterSeq = last seen
 ```
-PostgreSQL is the record and the socket is only a fast path, so a dropped connection never loses a message. A repeated `clientMessageId` returns the original result. The Redis adapter relays events between API containers.
+- **PostgreSQL is the record** and the socket is only a fast path, so a dropped connection never loses a message. `seq` has no gaps in a conversation, so the phone notices anything it missed.
+- **Sending again is safe.** A repeated `clientMessageId` returns the first result. Unsent messages are kept in the app's memory and go out when the connection returns; closing the app drops them.
+- **Several API containers** share events over one Redis channel, `realtime`. We use this instead of the Socket.IO Redis adapter because the worker and plain services publish too.
+- **Online and read receipts work both ways.** Someone who hides theirs does not see other people's.
+- **Pushes never contain names or message text.** The worker decides whether to send at the last moment. Until Firebase is set up (D4, D5), `PUSH_SENDER` is `none`, or `development` to write them to the log.
 
 **Calls later:** a `call` message type plus a hosted WebRTC provider, using the same match check and socket for ringing.
 

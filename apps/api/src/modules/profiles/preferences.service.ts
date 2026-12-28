@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Interest, Preferences } from '@nearby/contracts';
+import type { Interest, Preferences, Settings } from '@nearby/contracts';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { AppError } from '../../common/http/app-error.js';
 import { DB, type Database } from '../../database/database.module.js';
@@ -78,5 +78,18 @@ export class PreferencesService {
       });
     await this.status.refresh(userId);
     return this.mine(userId);
+  }
+
+  /** Kept in the same row as the preferences, which every active account has. */
+  settings(userId: string): Promise<Settings> {
+    return this.mine(userId) as Promise<Preferences & Settings>;
+  }
+
+  async changeSettings(userId: string, change: Partial<Settings>): Promise<Settings> {
+    await this.db
+      .update(userPreferences)
+      .set({ ...change, updatedAt: sql`now()` })
+      .where(eq(userPreferences.userId, userId));
+    return this.settings(userId);
   }
 }

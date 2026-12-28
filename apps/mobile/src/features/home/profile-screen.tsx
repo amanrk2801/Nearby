@@ -8,6 +8,7 @@ import { Row } from '@/components/row';
 import { Screen } from '@/components/screen';
 import { useMyInterests, useMyProfile, useSignOut } from '@/features/account/api';
 import { GENDERS } from '@/features/account/genders';
+import { useNotifications } from '@/features/settings/api';
 import { PhotoGrid } from '@/features/photos/photo-grid';
 import { request } from '@/services/api';
 import { radius, spacing, useTheme } from '@/theme';
@@ -26,6 +27,7 @@ export function ProfileScreen() {
     mutationFn: (id: string) => request(`/v1/auth/sessions/${id}`, { method: 'DELETE' }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['sessions'] }),
   });
+  const notifications = useNotifications();
   const signOut = useSignOut();
   const problem = signOut.error ?? endOther.error;
 
@@ -57,6 +59,13 @@ export function ProfileScreen() {
       {profileError && <AppText color="negative">{profileError.message}</AppText>}
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         <Row
+          label="Notifications"
+          value={notifications.data?.unread ? `${notifications.data.unread} new` : undefined}
+          onPress={() => {
+            router.push('/notifications');
+          }}
+        />
+        <Row
           label="Edit profile"
           onPress={() => {
             router.push('/edit-profile');
@@ -72,6 +81,12 @@ export function ProfileScreen() {
           label="Who you want to meet"
           onPress={() => {
             router.push('/edit-preferences');
+          }}
+        />
+        <Row
+          label="Chat and notifications"
+          onPress={() => {
+            router.push('/settings');
           }}
         />
         <Row

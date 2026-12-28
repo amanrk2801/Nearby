@@ -7,10 +7,11 @@ import { PeopleService } from './people.service.js';
 import { PreferencesController } from './preferences.controller.js';
 import { PreferencesService } from './preferences.service.js';
 import { ProfilesService } from './profiles.service.js';
+import { SettingsController } from './settings.controller.js';
 
 @Module({
   imports: [UsersModule, MediaModule, DeletionModule],
-  controllers: [MeController, PreferencesController],
+  controllers: [MeController, PreferencesController, SettingsController],
   providers: [ProfilesService, PreferencesService, PeopleService],
   exports: [PeopleService],
 })
