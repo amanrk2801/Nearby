@@ -71,7 +71,33 @@ const LOCATION_NOTICE: ConsentNotice = {
     'You can withdraw this at any time in Profile, under Privacy. Nearby Mode then switches off, and the rest of the app keeps working.',
 };
 
+/** Asked before a selfie check. DRAFT until L11 is confirmed and a provider is chosen. */
+const SELFIE_NOTICE: ConsentNotice = {
+  version: '2026-12-29.1-draft',
+  purpose: 'selfie_verification',
+  title: 'Checking that it’s you',
+  intro: 'To give you a verified badge, a selfie is compared with your photos.',
+  items: [
+    {
+      data: 'A selfie',
+      reason:
+        'To compare your face with your approved photos, and to see that a real person is there. A company that does these checks for us receives it.',
+    },
+    {
+      data: 'The result',
+      reason: 'We keep only whether it matched and when. We never store the selfie.',
+    },
+    {
+      data: 'What the badge means',
+      reason: 'You look like your photos. It says nothing else about you.',
+    },
+  ],
+  withdrawal:
+    'This is optional. You can withdraw it at any time in Profile, under Privacy. The badge and the result then go away.',
+};
+
 export const CONSENT_NOTICES: Record<ConsentPurpose, ConsentNotice> = {
   core_service: CONSENT_NOTICE,
   location_discovery: LOCATION_NOTICE,
+  selfie_verification: SELFIE_NOTICE,
 };

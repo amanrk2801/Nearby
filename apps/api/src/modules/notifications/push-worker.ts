@@ -20,6 +20,9 @@ const TEXT: Record<PushKind, string> = {
   match: 'You have a new match',
   nearby_ending: 'Nearby switches off in a few minutes',
   photo_rejected: 'One of your photos can’t be shown',
+  verified: 'Your photo is verified',
+  warning: 'A message from our team',
+  report_handled: 'We looked at something you reported',
 };
 /** The setting that switches each kind off. */
 const WANTED: Record<PushKind, SQL> = {
@@ -27,6 +30,9 @@ const WANTED: Record<PushKind, SQL> = {
   match: sql`p.notify_matches`,
   nearby_ending: sql`p.notify_session_expiry`,
   photo_rejected: sql`true`,
+  verified: sql`true`,
+  warning: sql`true`,
+  report_handled: sql`true`,
 };
 
 /** Decides at the last moment whether a push is still wanted, and sends it. Worker only. */

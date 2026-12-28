@@ -10,6 +10,8 @@ import { RateLimiter } from '../../redis/rate-limiter.js';
 import { StorageService } from '../../storage/storage.service.js';
 import { ServedDeck } from '../discovery/served-deck.js';
 import { photoKeys } from '../media/photo-keys.js';
+import { RealtimePublisher } from '../realtime/realtime.publisher.js';
+import { AccountStatusService } from '../users/account-status.service.js';
 import { BlocksService } from './blocks.service.js';
 
 /** These cannot wait for the next working day. */
@@ -42,6 +44,8 @@ export class ReportsService {
     private readonly served: ServedDeck,
     private readonly limiter: RateLimiter,
     private readonly blocks: BlocksService,
+    private readonly status: AccountStatusService,
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async report(userId: string, request: ReportRequest): Promise<void> {
@@ -54,12 +58,31 @@ export class ReportsService {
       VALUES (${id}, ${userId}, ${request.userId}, ${conversationId}, ${request.reason},
               ${request.details ?? null}, ${JSON.stringify(evidence)}::jsonb,
               ${responseDue(request.reason)}, ${RESPONSE_POLICY.version})`);
+    if (URGENT_REASONS.includes(request.reason) && !evidence.frequentReporter) {
+      await this.hold(userId, request.userId);
+    }
     // Only after the evidence is safe.
     if (request.block) await this.blocks.block(userId, request.userId);
     if (URGENT_REASONS.includes(request.reason)) {
       // Production alerts on this line.
       this.logger.error({ reportId: id, reason: request.reason }, 'Urgent report');
     }
+  }
+
+  /**
+   * Hides an account until a moderator has looked. Someone whose earlier report against the same
+   * person was dismissed cannot do this to them again.
+   */
+  private async hold(reporterId: string, reportedId: string): Promise<void> {
+    const { rows } = await this.db.execute(sql`
+      UPDATE users SET review_hold_at = now()
+      WHERE id = ${reportedId} AND review_hold_at IS NULL AND status IN ('onboarding', 'active')
+        AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.reporter_id = ${reporterId}
+                        AND r.reported_id = ${reportedId} AND r.status = 'dismissed')
+      RETURNING id`);
+    if (rows.length === 0) return;
+    await this.status.refresh(reportedId);
+    await this.realtime.recheck(reportedId);
   }
 
   /** The conversation, if they ever matched. Throws unless the reporter has met this person here. */

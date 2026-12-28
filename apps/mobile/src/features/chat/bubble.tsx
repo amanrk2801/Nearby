@@ -10,10 +10,12 @@ interface Props {
   time: string | null;
   /** What became of it, below the message. */
   note?: { text: string; problem?: boolean } | undefined;
+  /** Advice about what they wrote. */
+  warning?: string | undefined;
   onPress?: (() => void) | undefined;
 }
 
-export function Bubble({ body, mine, day, time, note, onPress }: Props) {
+export function Bubble({ body, mine, day, time, note, warning, onPress }: Props) {
   const theme = useTheme();
   return (
     <View style={styles.wrap}>
@@ -43,6 +45,11 @@ export function Bubble({ body, mine, day, time, note, onPress }: Props) {
       >
         <AppText color={mine ? 'background' : 'text'}>{body}</AppText>
       </Pressable>
+      {warning && (
+        <AppText variant="small" color="textMuted" style={styles.warning}>
+          {warning}
+        </AppText>
+      )}
       {(time !== null || note) && (
         <AppText
           variant="small"
@@ -59,6 +66,7 @@ export function Bubble({ body, mine, day, time, note, onPress }: Props) {
 const styles = StyleSheet.create({
   wrap: { gap: 2, paddingBottom: spacing.sm },
   day: { textAlign: 'center', paddingVertical: spacing.sm },
+  warning: { maxWidth: '82%' },
   bubble: {
     maxWidth: '82%',
     borderRadius: radius.md,

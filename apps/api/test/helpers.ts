@@ -7,6 +7,7 @@ import request from 'supertest';
 import { type AppOverrides } from '../src/app.module.js';
 import { createApp } from '../src/app.js';
 import type { Env } from '../src/config/env.js';
+import { developmentStaffToken } from '../src/modules/auth/staff-token.js';
 import { TokenService } from '../src/modules/auth/token.service.js';
 import { CONSENT_NOTICE } from '../src/modules/users/consent-notice.js';
 import { UsersService } from '../src/modules/users/users.service.js';
@@ -100,6 +101,28 @@ export async function startTestApi(env: Partial<Env> = {}, overrides?: AppOverri
         ],
       );
       return person;
+    },
+    /** A staff member with a development token. */
+    async staff(role: 'moderator' | 'admin' = 'moderator') {
+      const email = `${role}@example.com`;
+      await db.query(
+        'INSERT INTO staff_users (email, role) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+        [email, role],
+      );
+      return { token: await developmentStaffToken(testEnv, email) };
+    },
+    /** As if both had liked each other. */
+    async match(a: Member, b: Member): Promise<{ id: string; conversationId: string }> {
+      const { rows } = await db.query<{ id: string; conversationId: string }>(
+        `WITH m AS (INSERT INTO matches (user_a, user_b, shared_intents)
+                    VALUES (least($1::uuid, $2), greatest($1::uuid, $2), '{friendship}') RETURNING id),
+              c AS (INSERT INTO conversations (match_id) SELECT id FROM m RETURNING id),
+              n AS (INSERT INTO conversation_members (conversation_id, user_id)
+                    SELECT c.id, u FROM c, unnest(ARRAY[$1::uuid, $2]) u)
+         SELECT m.id, c.id AS "conversationId" FROM m, c`,
+        [a.id, b.id],
+      );
+      return rows[0] as { id: string; conversationId: string };
     },
     async close() {
       await app.close();

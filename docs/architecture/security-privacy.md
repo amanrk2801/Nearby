@@ -34,7 +34,9 @@ stateDiagram-v2
 
 **Set up with AWS:** both buckets private with public access blocked, a rule that deletes incoming files after one day (a link can be reused after the photo is removed), and CloudFront signed URLs in place of S3 ones.
 
-**Not covered yet:** automatic checks for nudity, minors and stolen photos (6.3), and the moderators' screen (6.1).
+**Copied photos** are found by a 64-bit fingerprint of what a picture broadly looks like, compared with every other account's. In a test with 120 pictures it matched all resized and brightened copies and no two different pictures. Heavy cropping, mirroring and photos taken from outside Nearby get past it.
+
+**Not covered:** automatic checks for nudity and minors. They need a provider (D9). Until then, a person must look at every photo before anyone else can.
 
 ## Main threats
 | Threat | Control |
@@ -49,6 +51,8 @@ stateDiagram-v2
 | Hidden GPS in photos | Worker re-encodes every image and strips metadata before anyone can see it |
 | Insider access | SSO, MFA, least privilege, audited evidence views |
 | Off-app harm | Safety guide, emergency 112 shortcut, reports for offline behaviour |
+
+**The badge belongs to the photos that were compared.** If another photo becomes the first one others see, the badge goes until the next selfie. The selfie never passes through our servers.
 
 Selfie verification proves a person resembles their photos. It does not prove good intent, and the badge text must say so.
 
@@ -72,7 +76,20 @@ The blocked person is not told why. Unblocking does not restore the match.
 2. The database records every status change in `report_events` by trigger; the API has no permission to alter that history.
 3. Every moderator view and action goes to `moderation_actions`, which can be added to but not edited.
 4. `due_at` comes from the response-time policy in force, with its version stored. The policy is set only after legal review.
-5. High-risk reasons (intimate imagery, underage, threats) hide the content automatically and page the on-call person.
+5. **High-risk reasons (intimate imagery, underage, threats) hide the account at once** until somebody decides. Chats of the reported person stop too. This can be misused, so it does not happen for people who report often, or who already had a report about the same person dismissed. Overdue reports are written to the log as errors; an alert on that line, set up with AWS, pages the on-call person.
+
+## Automatic checks
+| Check | Notices | Then |
+|---|---|---|
+| Photo fingerprint | The same picture on another account | Shown next to the photo in the queue |
+| Risky messages | Payment requests or links sent in three new conversations in a day | Flagged for staff |
+| Repeated messages | The same long text in five conversations in a day | Flagged for staff |
+| Location scanning | Many cells with few swipes, walking along a cell border, following one person across cells | Flagged, and decks drop to 5 per 10 minutes |
+
+They count, and keep no text or place: Redis holds keyed hashes for a day, `risk_signals` holds only the kind and time. None of them bans anyone. The app also warns people under a message from a new match that asks for money, or has a link or phone number. That is worked out on the phone.
+
+## Copy of my data
+Needs a fresh code, like deleting. It holds what the person gave us and what we recorded about them, and never another person's words. Whether it must also hold more, for example who reported them, is a question for the lawyer.
 
 ## App stores
 - Google Play requires dating apps to use its [Restrict Minor Access feature](https://support.google.com/googleplay/android-developer/answer/16838200) and to meet its [Child Safety Standards](https://support.google.com/googleplay/android-developer/answer/14747720), including a named contact.

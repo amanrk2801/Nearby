@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   pgEnum,
   pgTable,
@@ -47,6 +48,10 @@ export const userPhotos = pgTable('user_photos', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   uploadedAt: timestamp('uploaded_at', { withTimezone: true }),
   processedAt: timestamp('processed_at', { withTimezone: true }),
+  /** What it looks like, for finding copies. See photo-fingerprint.ts. */
+  fingerprint: bigint({ mode: 'bigint' }),
+  /** When a selfie check matched the person to this photo. */
+  verifiedAt: timestamp('verified_at', { withTimezone: true }),
 });
 
 /** Files still to be erased. Filled by a trigger when a photo row is deleted. */

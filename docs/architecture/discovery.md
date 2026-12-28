@@ -48,9 +48,13 @@ Snapping limits what one answer reveals. It does **not** stop spoofing, does not
 
 Layers 5 to 7 produce a risk score that slows or challenges an account. They never ban automatically, because GPS errors and shared networks cause false alarms.
 
-**Built so far:** layers 1 to 4, and from layer 5 the mock-location flag and impossible travel within a session. Refusals are noted in `risk_signals` by kind and time, never with a position. **Not built:** device attestation, which needs the store accounts (D4). Travel is not compared across sessions, because that would mean keeping someone's last cell after they switch off; the cap on cells per day covers that gap.
+**Built so far:** layers 1 to 4, 6 and 8, the selfie check of layer 7 up to its provider, and from layer 5 the mock-location flag and impossible travel within a session. Refusals are noted in `risk_signals` by kind and time, never with a position. **Not built:** device attestation, which needs the store accounts (D4). Travel is not compared across sessions, because that would mean keeping someone's last cell after they switch off; the cap on cells per day covers that gap.
 
-**What remains.** A patient attacker who meets a target's filters can learn their ~250 m cell while they are active. In a sparse area that may suggest a home. The privacy notice must say so plainly. Before beta, a penetration tester attempts trilateration, multi-account scanning and long-term tracking against the real API.
+**Scan detection** looks for 15 or more cells in a day with fewer than 5 swipes, 24 moves between 4 cells or fewer, and one unanswered person seen from 5 cells. It keeps keyed hashes for a day, never cells. A finding cuts decks to 5 per 10 minutes and is shown to staff.
+
+**Hide near home** works on the phone alone. The home cell is kept in the phone's secure storage and never sent, because telling us would create the record it is meant to avoid. Nearby does not start within about 400 m, and switches off on arrival if the app is open. With the app closed, others keep seeing the last cell from before, until the session ends. A steady gap around one place can still hint that somebody lives there.
+
+**What remains. A patient attacker who meets a target's filters can learn their ~250 m cell while they are active. In a sparse area that may suggest a home. The privacy notice must say so plainly. Before beta, a penetration tester attempts trilateration, multi-account scanning and long-term tracking against the real API.
 
 ## Session rules
 | Rule | Value |

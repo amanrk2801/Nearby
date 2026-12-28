@@ -65,6 +65,9 @@ export default function RootLayout() {
             <Stack.Screen name="match/[id]" options={{ headerShown: true }} />
             <Stack.Screen name="chat/[id]" options={{ headerShown: true }} />
             <Stack.Screen name="settings" options={{ headerShown: true }} />
+            <Stack.Screen name="verification" options={{ headerShown: true }} />
+            <Stack.Screen name="near-home" options={{ headerShown: true }} />
+            <Stack.Screen name="export-data" options={{ headerShown: true }} />
             <Stack.Screen name="notifications" options={{ headerShown: true }} />
             <Stack.Screen name="report" options={{ headerShown: true }} />
             <Stack.Screen name="blocked" options={{ headerShown: true }} />

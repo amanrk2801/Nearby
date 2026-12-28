@@ -92,7 +92,7 @@ stateDiagram-v2
 ## Authorization
 Every request passes the checks in this order, and access is denied by default:
 1. Valid token, and the session is still open.
-2. Account state allows the action, set by `access` in the endpoint's contract: `public`, `signed-in` or `active`. Suspended users can still appeal, export and delete.
+2. Account state allows the action, set by `access` in the endpoint's contract: `public`, `signed-in`, `active` or `staff`. Suspended users can still export and delete. An appeal goes to the Grievance Officer's address, which must be added to the suspended screen once there is one (L10).
 3. Ownership or relationship, enforced inside the SQL query rather than after loading:
 
 | Resource | Rule |
@@ -102,4 +102,10 @@ Every request passes the checks in this order, and access is denied by default:
 | Conversation | I am a member, and the match is live |
 | Photo | Signed CloudFront URL with a short life, issued only with a profile I may see |
 
-**Staff** use separate accounts with SSO and MFA, never app logins. Moderators see only the evidence in a report. Every view and action is written to `moderation_actions`.
+**Staff** use separate accounts, never app logins, and a phone number gives no access to `/v1/admin`.
+- They sign in with an identity provider, which must require MFA. The API checks its token against `STAFF_OIDC_ISSUER`, `STAFF_OIDC_AUDIENCE` and `STAFF_OIDC_JWKS_URL`. **No provider is chosen yet**, so the staff app only takes a pasted token.
+- A valid token is not enough: the verified email address must also be in `staff_users`. The first sign-in ties the account to that identity, so passing the address to somebody else gives them nothing.
+- The API cannot add staff or change their role. `pnpm staff:add` does, with the database owner's password.
+- Moderators warn, suspend and decide photos. Banning and ending a suspension need an admin.
+- Every opened report and account, and every action, is written to `moderation_actions`, which nobody can edit.
+- On a developer's machine `staff:add` prints a token signed with the local secret. Production never accepts one.

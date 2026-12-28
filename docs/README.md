@@ -11,5 +11,6 @@
 | Discovery and location privacy layers | [architecture/discovery.md](architecture/discovery.md) |
 | Security, safety, deletion | [architecture/security-privacy.md](architecture/security-privacy.md) |
 | API modules | [api/modules.md](api/modules.md) |
+| Runbooks | [moderation](operations/moderation.md), [personal data breach](operations/breach.md) |
 | Database design | [database/schema.md](database/schema.md) |
 | Discovery benchmark | [database/discovery-benchmark.md](database/discovery-benchmark.md) |

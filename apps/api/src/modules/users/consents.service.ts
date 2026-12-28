@@ -44,6 +44,12 @@ export class ConsentsService {
     if (purpose === 'location_discovery') {
       await this.db.delete(activeSessions).where(eq(activeSessions.userId, userId));
     }
+    if (purpose === 'selfie_verification') {
+      await this.db.execute(sql`DELETE FROM verifications WHERE user_id = ${userId}`);
+      await this.db.execute(
+        sql`UPDATE user_photos SET verified_at = NULL WHERE user_id = ${userId}`,
+      );
+    }
     await this.status.refresh(userId);
   }
 

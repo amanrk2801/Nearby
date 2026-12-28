@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { ActivityIndicator, Alert, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { Row } from '@/components/row';
 import { Screen } from '@/components/screen';
 import { spacing } from '@/theme';
 import { useConsentNotice, useConsents, useWithdrawConsent } from './api';
@@ -11,14 +12,28 @@ import { Notice } from './notice';
 const CONSEQUENCE: Record<ConsentPurpose, string> = {
   core_service:
     'You won’t be able to use Nearby until you agree again. This does not delete your information.',
+  selfie_verification: 'You lose the verified badge.',
   location_discovery: 'Nearby Mode switches off, and stays off until you agree again.',
 };
 
 export function PrivacyScreen() {
+  const router = useRouter();
   const consents = useConsents();
   return (
     <Screen edges={['bottom', 'left', 'right']}>
       <AppText variant="title">Privacy</AppText>
+      <Row
+        label="Hide near home"
+        onPress={() => {
+          router.push('/near-home');
+        }}
+      />
+      <Row
+        label="Get a copy of your information"
+        onPress={() => {
+          router.push('/export-data');
+        }}
+      />
       {consents.isPending && <ActivityIndicator />}
       {consents.error && <AppText color="negative">{consents.error.message}</AppText>}
       {consents.data?.items.map((item) => (

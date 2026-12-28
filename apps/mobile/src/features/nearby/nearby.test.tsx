@@ -3,10 +3,12 @@ import { isCellCentre } from '@nearby/geo';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as Location from 'expo-location';
+import * as SecureStore from 'expo-secure-store';
 import { Alert, AppState } from 'react-native';
 import * as api from '@/services/api';
 import { answered } from './deck';
 import { timeLeft } from './labels';
+import { NearHomeScreen } from './near-home-screen';
 import { NearbyScreen } from './nearby-screen';
 
 jest.mock('@/config/env', () => ({ API_URL: 'http://api.test' }));
@@ -29,9 +31,18 @@ jest.mock('expo-location', () => ({
   getLastKnownPositionAsync: jest.fn(),
   getCurrentPositionAsync: jest.fn(),
 }));
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: jest.fn(),
+  setItemAsync: jest.fn(),
+  deleteItemAsync: jest.fn(),
+}));
 const mockPush = jest.fn();
 const request = jest.mocked(api.request);
 const location = jest.mocked(Location);
+
+const store = jest.mocked(SecureStore);
+let home: string | null;
+let listening: jest.SpiedFunction<typeof AppState.addEventListener>;
 
 let status: string;
 let session: NearbySession | null;
@@ -61,8 +72,18 @@ const permission = (granted: boolean, accuracy = 'fine') =>
 beforeEach(() => {
   jest.resetAllMocks();
   answered.clear();
-  jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() });
+  listening = jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() });
   [status, session, consents, deck] = ['active', null, ['location_discovery'], []];
+  home = null;
+  store.getItemAsync.mockImplementation(() => Promise.resolve(home));
+  store.setItemAsync.mockImplementation((_key, value) => {
+    home = value;
+    return Promise.resolve();
+  });
+  store.deleteItemAsync.mockImplementation(() => {
+    home = null;
+    return Promise.resolve();
+  });
   location.getForegroundPermissionsAsync.mockResolvedValue(permission(true));
   location.hasServicesEnabledAsync.mockResolvedValue(true);
   location.getLastKnownPositionAsync.mockResolvedValue({
@@ -91,7 +112,7 @@ beforeEach(() => {
     return Promise.resolve(answers[path]);
   });
 });
-const show = () =>
+const show = (what = <NearbyScreen />) =>
   render(
     <QueryClientProvider
       client={
@@ -103,7 +124,7 @@ const show = () =>
         })
       }
     >
-      <NearbyScreen />
+      {what}
     </QueryClientProvider>,
   );
 const started = () =>
@@ -168,6 +189,65 @@ it('shows people with a rough distance only', async () => {
   expect(await screen.findByText('Ravi, 27')).toBeOnTheScreen();
   expect(screen.getByText('Walking distance · Friendship')).toBeOnTheScreen();
   expect(screen.getByText('You both like Chai')).toBeOnTheScreen();
+});
+
+describe('near home', () => {
+  const moveTo = (latitude: number) => {
+    location.getLastKnownPositionAsync.mockResolvedValue({
+      coords: { latitude, longitude: 73.894837, accuracy: 10 },
+    } as Location.LocationObject);
+  };
+  const setHome = async () => {
+    const { unmount } = await show(<NearHomeScreen />);
+    await press('I’m at home now');
+    expect(await screen.findByText('Nearby stays off near your home')).toBeOnTheScreen();
+    await unmount();
+  };
+
+  it('refuses to start, and tells the API nothing about it', async () => {
+    await setHome();
+    expect(isCellCentre(JSON.parse(home ?? '') as { lat: number; lng: number })).toBe(true);
+    moveTo(18.539);
+    await show();
+    await press('Switch Nearby on');
+    expect(await screen.findByText(/close to home/)).toBeOnTheScreen();
+    expect(started()).toBeUndefined();
+    expect(JSON.stringify(request.mock.calls)).not.toMatch(/18\.53|cell/);
+  });
+
+  it('works further away', async () => {
+    await setHome();
+    moveTo(18.545);
+    await show();
+    await press('Switch Nearby on');
+    expect(await screen.findByText('You’re visible')).toBeOnTheScreen();
+  });
+
+  it('switches Nearby off on arriving home', async () => {
+    await setHome();
+    session = SESSION;
+    await show();
+    await screen.findByText('You’re visible');
+    const now = Date.now();
+    jest.spyOn(Date, 'now').mockReturnValue(now + 3_600_000);
+    AppState.currentState = 'active';
+    await act(async () => {
+      listening.mock.calls.forEach(([, listener]) => {
+        listener('active');
+      });
+      await Promise.resolve();
+    });
+    expect(await screen.findByText('Nearby is off')).toBeOnTheScreen();
+    expect(request).not.toHaveBeenCalledWith('/v1/nearby/session/cell', expect.anything());
+  });
+
+  it('can be removed', async () => {
+    await setHome();
+    await show(<NearHomeScreen />);
+    await press('Stop hiding near home');
+    await screen.findByLabelText('I’m at home now');
+    expect(home).toBeNull();
+  });
 });
 
 describe('answering a card', () => {

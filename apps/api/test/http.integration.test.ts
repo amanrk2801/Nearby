@@ -172,6 +172,7 @@ describe('errors', () => {
     const error = errorOf(res);
     expect(error.code).toBe(code);
     expect(error.requestId).toBe(res.headers['x-request-id']);
+    expect(res.headers['cache-control']).toBe('no-store');
     expect(res.text).not.toContain('secret');
   });
 });

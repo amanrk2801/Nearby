@@ -103,6 +103,17 @@ const write = async (text: string) => {
 const inList = () => queryClient.getQueryData<InfiniteData<Matches>>(MATCHES)?.pages[0]?.items[0];
 
 describe('chat', () => {
+  it('warns about risky messages from the other person, while they are new to each other', async () => {
+    saved = [
+      message(1, 'Pay me on gpay'),
+      message(2, 'My gpay is broken', 'me'),
+      message(21, 'Send it by paytm'),
+    ];
+    await show();
+    await screen.findByText('Pay me on gpay');
+    expect(screen.getAllByText(/Never send money/)).toHaveLength(1);
+  });
+
   it('sends a message, and shows when it was read', async () => {
     await show();
     await screen.findByText('Say hello to Ravi');

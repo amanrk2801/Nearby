@@ -12,6 +12,7 @@ import {
   type ProfileInput,
 } from '@nearby/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { homeZone } from '@/features/nearby/home-zone';
 import { ApiError, endSession, publicRequest, request } from '@/services/api';
 
 export const useMe = () =>
@@ -111,6 +112,7 @@ export const useDeleteAccount = () =>
         body: { code },
         response: deletionSchema,
       });
+      await homeZone.clear();
       await endSession();
     },
   });

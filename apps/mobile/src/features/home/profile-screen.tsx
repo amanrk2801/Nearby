@@ -10,8 +10,16 @@ import { useMyInterests, useMyProfile, useSignOut } from '@/features/account/api
 import { GENDERS } from '@/features/account/genders';
 import { useNotifications } from '@/features/settings/api';
 import { PhotoGrid } from '@/features/photos/photo-grid';
+import { useVerification } from '@/features/verification/api';
 import { request } from '@/services/api';
 import { radius, spacing, useTheme } from '@/theme';
+
+const BADGE = {
+  none: undefined,
+  pending: 'Checking',
+  verified: 'Yes',
+  rejected: 'Try again',
+};
 
 export function ProfileScreen() {
   const theme = useTheme();
@@ -28,6 +36,7 @@ export function ProfileScreen() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['sessions'] }),
   });
   const notifications = useNotifications();
+  const { data: verification } = useVerification();
   const signOut = useSignOut();
   const problem = signOut.error ?? endOther.error;
 
@@ -71,6 +80,15 @@ export function ProfileScreen() {
             router.push('/edit-profile');
           }}
         />
+        {(verification?.available || verification?.state === 'verified') && (
+          <Row
+            label="Verified badge"
+            value={BADGE[verification.state]}
+            onPress={() => {
+              router.push('/verification');
+            }}
+          />
+        )}
         <Row
           label="Interests"
           onPress={() => {
@@ -84,7 +102,7 @@ export function ProfileScreen() {
           }}
         />
         <Row
-          label="Chat and notifications"
+          label="Settings"
           onPress={() => {
             router.push('/settings');
           }}
