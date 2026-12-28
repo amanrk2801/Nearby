@@ -35,4 +35,8 @@ describe('parseEnv', () => {
   it('refuses to log sign-in codes in production', () => {
     expect(() => parseEnv({ ...valid, NODE_ENV: 'production' })).toThrow(/OTP_SENDER/);
   });
+
+  it('refuses a draft consent notice in production', () => {
+    expect(() => parseEnv({ ...valid, NODE_ENV: 'production' })).toThrow(/consent notice/);
+  });
 });

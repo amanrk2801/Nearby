@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
+import { CONSENT_NOTICE } from '../modules/users/consent-notice.js';
 
 const LOCAL_PASSWORD = 'local-dev-only';
 
@@ -22,6 +23,8 @@ export const envSchema = z
     OTP_MAX_PER_PHONE_PER_DAY: z.coerce.number().int().min(1).default(5),
     /** Ceiling on codes sent by the whole service, limiting the cost of SMS fraud. */
     OTP_MAX_PER_DAY: z.coerce.number().int().min(1).default(1_000),
+    /** After someone gives an age under 18, how long before another birth date is accepted. */
+    AGE_RETRY_DAYS: z.coerce.number().int().min(1).default(30),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') return;
@@ -30,6 +33,13 @@ export const envSchema = z
       path: ['OTP_SENDER'],
       message: 'the development sender cannot be used in production',
     });
+    if (CONSENT_NOTICE.version.endsWith('-draft')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['NODE_ENV'],
+        message: 'the consent notice is a draft and needs legal review before production',
+      });
+    }
     for (const key of ['DATABASE_URL', 'REDIS_URL', 'AUTH_SECRET', 'PHONE_HASH_KEY'] as const) {
       if (env[key].includes(LOCAL_PASSWORD)) {
         ctx.addIssue({

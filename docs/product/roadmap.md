@@ -36,4 +36,5 @@ Tracked in [launch-dependencies.md](launch-dependencies.md).
 | 1.3 API shell: error format, request validation, structured logs, OpenAPI | Done |
 | 1.4 OTP and token rotation | Built, awaiting review. Real SMS waits for D2 and D3 |
 | 1.5 App shell, theme, sign-in | Built, awaiting review. Checked on an Android emulator; the phase exit test still needs real Android and iOS devices |
-| 2.1 Profile, DOB gate, consent | Next |
+| 2.1 Profile, DOB gate, consent | Built, awaiting review. The consent text is a draft until L2 and L5 are confirmed |
+| 2.2 Photo upload, re-encoding, moderation status | Next |

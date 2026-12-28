@@ -2,7 +2,7 @@
 
 Real-time nearby social discovery for adults: dating, friendship and conversation. Design and decisions are in [docs/](docs/README.md).
 
-**State:** foundation (milestones 1.1 to 1.5). You can sign in; profiles come next.
+**State:** foundation and accounts (milestones 1.1 to 2.1). You can sign in and create a profile; photos come next.
 
 ## Set up
 You need Node.js 24, [pnpm](https://pnpm.io/installation) 11 and Docker.
@@ -21,7 +21,7 @@ In a second terminal, run `pnpm mobile` and open the app in an iOS simulator, An
 
 **To sign in,** enter any valid Indian mobile number. No SMS is sent: the API terminal prints `Sign-in code for number ending 3210: 123456`. "Connection check" on the welcome screen shows whether the app can reach the API.
 
-**After pulling changes,** compare `apps/api/.env` with `.env.example`. The API names any missing setting when it starts.
+**After pulling changes,** run `pnpm install` and `pnpm db:migrate`, then compare `apps/api/.env` with `.env.example`. The API names any missing setting when it starts.
 
 ## Commands
 | Command | Does |

@@ -1,0 +1,58 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type { ConsentPurpose } from '@nearby/contracts';
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import { AppError } from '../../common/http/app-error.js';
+import { DB, type Database } from '../../database/database.module.js';
+import { consents } from '../../database/schema/index.js';
+import { CONSENT_NOTICE } from './consent-notice.js';
+
+@Injectable()
+export class ConsentsService {
+  constructor(@Inject(DB) private readonly db: Database) {}
+
+  async list(userId: string) {
+    const rows = await this.db
+      .select({
+        purpose: consents.purpose,
+        noticeVersion: consents.noticeVersion,
+        grantedAt: consents.grantedAt,
+      })
+      .from(consents)
+      .where(and(eq(consents.userId, userId), isNull(consents.withdrawnAt)));
+    return rows.map((row) => ({ ...row, grantedAt: row.grantedAt.toISOString() }));
+  }
+
+  /** Records agreement to the current notice. Repeating it keeps the first record. */
+  async grant(userId: string, purpose: ConsentPurpose, noticeVersion: string): Promise<void> {
+    if (noticeVersion !== CONSENT_NOTICE.version) {
+      throw new AppError('CONFLICT', 'This notice has changed. Read the new one to continue');
+    }
+    await this.db.insert(consents).values({ userId, purpose, noticeVersion }).onConflictDoNothing();
+  }
+
+  /** The record stays, marked as withdrawn. */
+  async withdraw(userId: string, purpose: ConsentPurpose): Promise<void> {
+    await this.db
+      .update(consents)
+      .set({ withdrawnAt: sql`now()` })
+      .where(this.live(userId, purpose));
+  }
+
+  async has(userId: string, purpose: ConsentPurpose): Promise<boolean> {
+    return (await this.db.$count(consents, this.live(userId, purpose))) > 0;
+  }
+
+  async require(userId: string, purpose: ConsentPurpose): Promise<void> {
+    if (!(await this.has(userId, purpose))) {
+      throw new AppError('CONSENT_REQUIRED', 'Read and accept how your information is used first');
+    }
+  }
+
+  private live(userId: string, purpose: ConsentPurpose) {
+    return and(
+      eq(consents.userId, userId),
+      eq(consents.purpose, purpose),
+      isNull(consents.withdrawnAt),
+    );
+  }
+}

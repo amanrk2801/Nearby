@@ -15,7 +15,7 @@ jest.mock('./token-store', () => {
   };
 });
 
-const ME = { id: '0197a1b2-7c3d-7e4f-8a5b-6c7d8e9f0a1b', status: 'onboarding' };
+const ME = { id: '0197a1b2-7c3d-7e4f-8a5b-6c7d8e9f0a1b', status: 'onboarding', onboarding: [] };
 let valid = 'access-1';
 let online = true;
 let refreshAllowed = true;

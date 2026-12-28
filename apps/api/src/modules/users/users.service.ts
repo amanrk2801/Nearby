@@ -1,6 +1,8 @@
 import { createHmac } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { ageOn, MIN_AGE, todayInIndia } from '@nearby/contracts';
+import { eq, sql } from 'drizzle-orm';
+import { AppError } from '../../common/http/app-error.js';
 import { ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
 import { DB, type Database } from '../../database/database.module.js';
@@ -23,5 +25,53 @@ export class UsersService {
       .where(eq(users.phoneE164, phone));
     if (!user) throw new Error('Account was not created');
     return user;
+  }
+
+  async birthDate(userId: string): Promise<string | null> {
+    const [user] = await this.db
+      .select({ birthDate: users.birthDate })
+      .from(users)
+      .where(eq(users.id, userId));
+    return user?.birthDate ?? null;
+  }
+
+  /**
+   * Sets the birth date once. An age under 18 is refused and remembered without the date, so that
+   * trying older dates one after another does not work.
+   */
+  async setBirthDate(userId: string, birthDate: string): Promise<void> {
+    const outcome = await this.db.transaction(async (tx) => {
+      const [user] = await tx
+        .select({ birthDate: users.birthDate, refusedAt: users.ageRefusedAt })
+        .from(users)
+        .where(eq(users.id, userId))
+        .for('update');
+      if (!user) throw new Error('Account not found');
+      // The same date again is a retry after a lost response.
+      if (user.birthDate !== null) return user.birthDate === birthDate ? 'ok' : 'locked';
+
+      const retryAfter = this.env.AGE_RETRY_DAYS * 86_400_000;
+      if (user.refusedAt && Date.now() - user.refusedAt.getTime() < retryAfter) return 'underage';
+
+      if (ageOn(birthDate, todayInIndia()) < MIN_AGE) {
+        await tx
+          .update(users)
+          .set({ ageRefusedAt: sql`now()`, updatedAt: sql`now()` })
+          .where(eq(users.id, userId));
+        return 'underage';
+      }
+      await tx
+        .update(users)
+        .set({ birthDate, ageRefusedAt: null, updatedAt: sql`now()` })
+        .where(eq(users.id, userId));
+      return 'ok';
+    });
+    // Thrown out here, because throwing inside would undo the record of the refusal.
+    if (outcome === 'locked') {
+      throw new AppError('CONFLICT', 'Your date of birth is already set and cannot be changed');
+    }
+    if (outcome === 'underage') {
+      throw new AppError('UNDERAGE', `You must be ${MIN_AGE} or older to use Nearby`);
+    }
   }
 }

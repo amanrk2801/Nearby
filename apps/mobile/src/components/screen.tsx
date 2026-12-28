@@ -1,5 +1,12 @@
 import { type ComponentRef, type ReactNode, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { spacing, useTheme } from '@/theme';
 
@@ -18,6 +25,19 @@ export function Screen({ children, footer, edges = ['top', 'bottom', 'left', 'ri
   // and without this the keyboard would cover the footer by the header's height.
   const root = useRef<ComponentRef<typeof View>>(null);
   const [offset, setOffset] = useState(0);
+
+  const viewport = useRef<ComponentRef<typeof View>>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrolled = useRef(0);
+  /** When the keyboard opens, the field being filled in may end up below the visible part. */
+  const revealFocusedInput = () => {
+    TextInput.State.currentlyFocusedInput()?.measureInWindow((_x, y, _width, height) => {
+      viewport.current?.measureInWindow((_vx, top, _vw, visible) => {
+        const hidden = y + height + spacing.md - (top + visible);
+        if (hidden > 0) scroll.current?.scrollTo({ y: scrolled.current + hidden });
+      });
+    });
+  };
   return (
     <View
       ref={root}
@@ -34,13 +54,20 @@ export function Screen({ children, footer, edges = ['top', 'bottom', 'left', 'ri
           keyboardVerticalOffset={offset}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
-          <ScrollView
-            contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
-            alwaysBounceVertical={false}
-          >
-            {children}
-          </ScrollView>
+          <View ref={viewport} style={styles.fill} onLayout={revealFocusedInput}>
+            <ScrollView
+              ref={scroll}
+              contentContainerStyle={styles.content}
+              keyboardShouldPersistTaps="handled"
+              alwaysBounceVertical={false}
+              onScroll={(event) => {
+                scrolled.current = event.nativeEvent.contentOffset.y;
+              }}
+              scrollEventThrottle={32}
+            >
+              {children}
+            </ScrollView>
+          </View>
           {footer !== undefined && <View style={styles.footer}>{footer}</View>}
         </KeyboardAvoidingView>
       </SafeAreaView>

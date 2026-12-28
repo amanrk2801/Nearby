@@ -9,6 +9,7 @@ jest.mock('expo-font', () => ({
 jest.mock('@/services/api', () => ({
   ...jest.requireActual<object>('@/services/api'),
   restoreSession: jest.fn(),
+  request: () => Promise.resolve({ id: 'x', status: 'onboarding', onboarding: [] }),
 }));
 
 // Its endless animation never lets the test router's fake clock run dry.

@@ -30,7 +30,7 @@ Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`
 |---|---|---|
 | auth | OTP, tokens, auth sessions | users |
 | users | Account state, consent, deletion, export | – |
-| profiles | Profile, interests, preferences | users, media |
+| profiles | `/me`, onboarding steps, profile, interests, preferences | users, media |
 | media | Upload, processing, signed URLs | – |
 | location | Cell validation, travel checks, later live sharing | – |
 | discovery | Nearby sessions, deck, later venues | location, profiles, blocks |
@@ -51,12 +51,14 @@ Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`
 | `POST /v1/auth/otp/verify` | Exchange code for tokens |
 | `POST /v1/auth/refresh` · `POST /v1/auth/logout` | Rotate · end session |
 | `GET /v1/auth/sessions` · `DELETE /v1/auth/sessions/:id` | List devices · sign one out |
-| `GET /v1/me` | Account state |
-| `GET /v1/me/profile` · `PATCH /v1/me/profile` | Own profile |
+| `GET /v1/me` | Account state, and the onboarding steps still to do |
+| `POST /v1/me/birth-date` | Set once; under-18s are refused |
+| `GET /v1/me/profile` · `PUT /v1/me/profile` | Own profile · create or replace |
 | `PUT /v1/me/preferences` · `PUT /v1/me/interests` | Preferences · interests |
 | `POST /v1/me/photos/uploads` | Get presigned upload |
 | `POST /v1/me/photos/:id/complete` · `PUT /v1/me/photos/order` · `DELETE /v1/me/photos/:id` | Finish · reorder · remove |
-| `POST /v1/me/consents` · `DELETE /v1/me/consents/:purpose` | Grant · withdraw |
+| `GET /v1/consent-notice` | The current notice and its version |
+| `GET /v1/me/consents` · `POST /v1/me/consents` · `DELETE /v1/me/consents/:purpose` | List · grant · withdraw |
 | `POST /v1/me/verifications` | Start selfie check |
 | `POST /v1/me/export` · `POST /v1/me/deletion` · `DELETE /v1/me/deletion` | Copy my data · delete · cancel during grace period |
 | `GET /v1/interests` | Interest catalogue |

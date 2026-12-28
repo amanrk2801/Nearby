@@ -5,14 +5,16 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Screen } from '@/components/screen';
-import { ApiError, endSession, request } from '@/services/api';
+import { useMyProfile, useSignOut } from '@/features/account/api';
+import { GENDERS } from '@/features/account/genders';
+import { request } from '@/services/api';
 import { radius, spacing, useTheme } from '@/theme';
 
-/** Account basics. The profile itself arrives with Phase 2. */
 export function ProfileScreen() {
   const theme = useTheme();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { data: profile, error: profileError } = useMyProfile();
   const sessions = useQuery({
     queryKey: ['sessions'],
     queryFn: ({ signal }) => request('/v1/auth/sessions', { response: authSessionsSchema, signal }),
@@ -21,22 +23,29 @@ export function ProfileScreen() {
     mutationFn: (id: string) => request(`/v1/auth/sessions/${id}`, { method: 'DELETE' }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['sessions'] }),
   });
-  const signOut = useMutation({
-    mutationFn: async () => {
-      try {
-        await request('/v1/auth/logout', { method: 'POST' });
-      } catch (error) {
-        // An already ended session is signed out. Otherwise say so: the session is still open.
-        if (!(error instanceof ApiError) || error.code !== 'UNAUTHENTICATED') throw error;
-      }
-      await endSession();
-    },
-  });
+  const signOut = useSignOut();
   const problem = signOut.error ?? endOther.error;
 
   return (
     <Screen edges={['top', 'left', 'right']}>
-      <AppText variant="title">Profile</AppText>
+      <AppText variant="title">
+        {profile ? `${profile.displayName}, ${profile.age}` : 'Profile'}
+      </AppText>
+      {profile && (
+        <View>
+          <AppText color="textMuted">
+            {GENDERS.find((gender) => gender.value === profile.gender)?.label}
+          </AppText>
+          {profile.occupation && (
+            <AppText color="textMuted">
+              {profile.occupation}
+              {!profile.showOccupation && ' (only you see this)'}
+            </AppText>
+          )}
+          {profile.bio && <AppText>{profile.bio}</AppText>}
+        </View>
+      )}
+      {profileError && <AppText color="negative">{profileError.message}</AppText>}
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         <AppText variant="strong">Signed-in devices</AppText>
         {sessions.isPending && <AppText color="textMuted">Loading…</AppText>}
@@ -62,6 +71,13 @@ export function ProfileScreen() {
           {problem.message}
         </AppText>
       )}
+      <Button
+        kind="quiet"
+        label="Privacy"
+        onPress={() => {
+          router.push('/privacy');
+        }}
+      />
       <Button
         kind="quiet"
         label="Sign out"

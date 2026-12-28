@@ -10,6 +10,7 @@ import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { AuthGuard } from './modules/auth/auth.guard.js';
+import { ProfilesModule } from './modules/profiles/profiles.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { RedisModule } from './redis/redis.module.js';
 
@@ -32,6 +33,7 @@ export class AppModule {
         RedisModule,
         AuthModule,
         UsersModule,
+        ProfilesModule,
         ...(overrides.imports ?? []),
       ],
       controllers: [HealthController],
