@@ -2,7 +2,7 @@
 
 Real-time nearby social discovery for adults: dating, friendship and conversation. Design and decisions are in [docs/](docs/README.md).
 
-**State:** foundation only (milestones 1.1 and 1.2). There are no user features yet.
+**State:** foundation only (milestones 1.1 to 1.3). There are no user features yet.
 
 ## Set up
 You need Node.js 24, [pnpm](https://pnpm.io/installation) 11 and Docker.
@@ -15,7 +15,7 @@ pnpm infra:up      # PostgreSQL + PostGIS and Redis in Docker
 pnpm db:migrate
 pnpm dev           # API on http://localhost:3000
 ```
-Check it: `curl http://localhost:3000/health/ready` returns `"status":"ok"`.
+Check it: `curl http://localhost:3000/health/ready` returns `"status":"ok"`. API documentation is at http://localhost:3000/docs.
 
 In a second terminal, run `pnpm mobile` and open the app in an iOS simulator, Android emulator or Expo Go. It shows whether it can reach the API. On an Android emulator or a real phone, first change `EXPO_PUBLIC_API_URL` as described in `apps/mobile/.env.example`.
 

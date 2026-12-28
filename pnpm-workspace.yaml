@@ -19,4 +19,6 @@ overrides:
 # Install scripts are off unless reviewed. These packages work from prebuilt binaries.
 allowBuilds:
   '@parcel/watcher': false
+  # Install-time analytics from swagger-ui-dist.
+  '@scarf/scarf': false
   esbuild: false

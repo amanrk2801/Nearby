@@ -31,6 +31,7 @@ Tracked in [launch-dependencies.md](launch-dependencies.md).
 ## Progress
 | Milestone | State |
 |---|---|
-| 1.1 Monorepo and CI | Built, awaiting review |
-| 1.2 Docker, database, first migration | Built, awaiting review |
-| 1.3 API shell: error format, request validation, structured logs, OpenAPI | Next |
+| 1.1 Monorepo and CI | Done |
+| 1.2 Docker, database, first migration | Done |
+| 1.3 API shell: error format, request validation, structured logs, OpenAPI | Built, awaiting review |
+| 1.4 OTP and token rotation | Next |

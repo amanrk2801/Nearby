@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+/** Response of GET /health/live. */
+export const livenessSchema = z.object({ status: z.literal('ok') });
+export type Liveness = z.infer<typeof livenessSchema>;
+
 const dependencyStatusSchema = z.enum(['up', 'down']);
 
 /** Response of GET /health/ready. Says only up or down: never error text or hostnames. */

@@ -1,17 +1,39 @@
-import { type DynamicModule, Module } from '@nestjs/common';
+import { type DynamicModule, Module, type ModuleMetadata } from '@nestjs/common';
+import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
+import type { DestinationStream } from 'pino';
+import { ContractInterceptor } from './common/http/contract.interceptor.js';
+import { ErrorFilter } from './common/http/error.filter.js';
+import { loggingModule } from './common/logging/logging.module.js';
 import { ConfigModule } from './config/config.module.js';
 import type { Env } from './config/env.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
 import { RedisModule } from './redis/redis.module.js';
 
+export interface AppOverrides {
+  /** Receives log lines instead of stdout. */
+  logStream?: DestinationStream;
+  /** Extra modules, used by tests to add endpoints. */
+  imports?: NonNullable<ModuleMetadata['imports']>;
+}
+
 @Module({})
 export class AppModule {
-  static forRoot(env: Env): DynamicModule {
+  static forRoot(env: Env, overrides: AppOverrides = {}): DynamicModule {
     return {
       module: AppModule,
-      imports: [ConfigModule.forRoot(env), DatabaseModule, RedisModule],
+      imports: [
+        ConfigModule.forRoot(env),
+        loggingModule(env, overrides.logStream),
+        DatabaseModule,
+        RedisModule,
+        ...(overrides.imports ?? []),
+      ],
       controllers: [HealthController],
+      providers: [
+        { provide: APP_FILTER, useClass: ErrorFilter },
+        { provide: APP_INTERCEPTOR, useClass: ContractInterceptor },
+      ],
     };
   }
 }
