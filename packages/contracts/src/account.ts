@@ -24,7 +24,7 @@ export const birthDateSchema = z.iso.date('Enter a real date').refine((date) => 
 export const birthDateRequestSchema = z.object({ birthDate: birthDateSchema });
 
 /** What is left before the account is complete, in the order to do it. */
-export const onboardingStepSchema = z.enum(['consent', 'birth_date', 'profile']);
+export const onboardingStepSchema = z.enum(['consent', 'birth_date', 'profile', 'photos']);
 export type OnboardingStep = z.infer<typeof onboardingStepSchema>;
 
 /** The signed-in user's own account. */

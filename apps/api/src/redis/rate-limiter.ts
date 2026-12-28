@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Redis } from 'ioredis';
-import { AppError } from '../../common/http/app-error.js';
-import { REDIS } from '../../redis/redis.module.js';
+import { AppError } from '../common/http/app-error.js';
+import { REDIS } from './redis.token.js';
 
 export interface Limit {
   key: string;

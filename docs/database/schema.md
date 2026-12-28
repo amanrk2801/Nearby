@@ -67,6 +67,7 @@ Deferred, in [deferred-schema.sql](deferred-schema.sql): `venues`, `venue_sessio
 - **`geography`, not `geometry`.** Radii are in metres and stay correct as we add cities. GiST-indexed.
 - **One `matches` row per pair**, in fixed order (`user_a < user_b`). It stays after unmatching so the pair is not shown again.
 - **Messages are numbered per conversation.** `(conversation_id, seq)` gives ordering, paging, gap detection and unread counts. `client_message_id` makes retries safe.
+- **`photo_erasures` lists files still to be erased**, filled by a trigger on `user_photos`, so removing a row by any path also removes its files.
 - **An under-18 birth date is never stored**, only `users.age_refused_at`.
 - **`users` rows become scrubbed tombstones on deletion**; this is the only soft delete. Reports and bans still need something to reference.
 - **Two database roles.** `nearby_owner` runs migrations; `nearby_app`, used by the API, can only read and write rows, and cannot alter audit history.

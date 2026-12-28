@@ -8,7 +8,7 @@ import type { ConsentNotice } from '@nearby/contracts';
  * Location is not here: it is asked for separately, when someone first switches on Nearby Mode.
  */
 export const CONSENT_NOTICE: ConsentNotice = {
-  version: '2026-12-28-draft',
+  version: '2026-12-28.2-draft',
   purpose: 'core_service',
   title: 'Your information',
   intro: 'To give you an account, Nearby needs to use the information below.',
@@ -21,6 +21,11 @@ export const CONSENT_NOTICE: ConsentNotice = {
     {
       data: 'Name, gender, and anything you add about yourself',
       reason: 'To make your profile, which people you could meet can see.',
+    },
+    {
+      data: 'Photos',
+      reason:
+        'To show on your profile. We remove the hidden location, and our team checks each photo before others can see it.',
     },
     { data: 'Devices you sign in on', reason: 'To let you see them and sign them out.' },
   ],

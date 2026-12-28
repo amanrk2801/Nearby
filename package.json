@@ -19,7 +19,8 @@
     "format:check": "prettier --check .",
     "infra:up": "docker compose -f infrastructure/docker/compose.yaml up -d --wait",
     "infra:down": "docker compose -f infrastructure/docker/compose.yaml down",
-    "db:migrate": "turbo run db:migrate"
+    "db:migrate": "turbo run db:migrate",
+    "photos:approve": "pnpm --filter @nearby/api photos:approve"
   },
   "devDependencies": {
     "prettier": "catalog:",

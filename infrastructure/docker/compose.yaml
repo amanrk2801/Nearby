@@ -1,5 +1,6 @@
-# Local development and CI only. Ports are bound to localhost and shifted from the defaults so
-# they do not clash with a PostgreSQL or Redis already installed on the machine.
+# Local development and CI only. Ports are shifted from the defaults so they do not clash with a
+# PostgreSQL or Redis already installed on the machine. All are bound to localhost except storage,
+# because phones upload photos to it directly. Set NEARBY_S3_BIND=127.0.0.1 to close it.
 name: nearby
 
 services:
@@ -31,5 +32,26 @@ services:
       timeout: 3s
       retries: 15
 
+  # Stands in for Amazon S3, including its request signatures.
+  storage:
+    image: versity/versitygw:v1.12.0
+    entrypoint: ['sh', '-c']
+    command:
+      - mkdir -p /data/nearby-incoming /data/nearby-photos /data/nearby-test-incoming /data/nearby-test-photos
+        && exec versitygw --port :7070 --health /health posix /data
+    environment:
+      ROOT_ACCESS_KEY: nearby
+      ROOT_SECRET_KEY: local-dev-only
+    ports:
+      - '${NEARBY_S3_BIND:-0.0.0.0}:${NEARBY_S3_PORT:-7070}:7070'
+    volumes:
+      - storage:/data
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:7070/health']
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
 volumes:
   postgres:
+  storage:

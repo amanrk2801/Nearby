@@ -3,6 +3,7 @@ import {
   ageOn,
   type MyProfile,
   type OnboardingStep,
+  PHOTOS_MIN,
   type ProfileInput,
   todayInIndia,
 } from '@nearby/contracts';
@@ -10,6 +11,7 @@ import { eq, sql } from 'drizzle-orm';
 import { AppError } from '../../common/http/app-error.js';
 import { DB, type Database } from '../../database/database.module.js';
 import { userProfiles } from '../../database/schema/index.js';
+import { PhotosService } from '../media/photos.service.js';
 import { ConsentsService } from '../users/consents.service.js';
 import { UsersService } from '../users/users.service.js';
 
@@ -19,19 +21,22 @@ export class ProfilesService {
     @Inject(DB) private readonly db: Database,
     private readonly users: UsersService,
     private readonly consents: ConsentsService,
+    private readonly photos: PhotosService,
   ) {}
 
   /** The steps still to do. The app shows the first one. */
   async onboarding(userId: string): Promise<OnboardingStep[]> {
-    const [consent, birthDate, profiles] = await Promise.all([
+    const [consent, birthDate, profiles, photos] = await Promise.all([
       this.consents.has(userId, 'core_service'),
       this.users.birthDate(userId),
       this.db.$count(userProfiles, eq(userProfiles.userId, userId)),
+      this.photos.countUsable(userId),
     ]);
     const steps: OnboardingStep[] = [];
     if (!consent) steps.push('consent');
     if (birthDate === null) steps.push('birth_date');
     if (profiles === 0) steps.push('profile');
+    if (photos < PHOTOS_MIN) steps.push('photos');
     return steps;
   }
 

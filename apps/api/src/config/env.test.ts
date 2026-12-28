@@ -8,6 +8,9 @@ const valid = {
   AUTH_SECRET: 'local-dev-only-0123456789abcdefghij',
   PHONE_HASH_KEY: 'local-dev-only-0123456789abcdefghij',
   OTP_SENDER: 'development',
+  S3_REGION: 'us-east-1',
+  S3_INCOMING_BUCKET: 'incoming',
+  S3_PHOTOS_BUCKET: 'photos',
 };
 
 describe('parseEnv', () => {

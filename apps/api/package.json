@@ -16,14 +16,18 @@
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "db:migrate": "node dist/database/migrate.js",
+    "photos:approve": "node dist/dev/approve-photos.js",
     "db:new": "drizzle-kit generate --custom"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@aws-sdk/s3-request-presigner": "^3.1197.0",
     "@nearby/contracts": "workspace:*",
     "@nestjs/common": "^12.7.6",
     "@nestjs/core": "^12.7.6",
     "@nestjs/platform-express": "^12.7.6",
     "@nestjs/swagger": "^12.2.0",
+    "bullmq": "^6.9.3",
     "drizzle-orm": "^0.45.4",
     "helmet": "^9.0.0",
     "ioredis": "^6.2.0",
@@ -34,6 +38,7 @@
     "pino-http": "^11.0.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
+    "sharp": "^0.35.6",
     "zod": "catalog:"
   },
   "devDependencies": {

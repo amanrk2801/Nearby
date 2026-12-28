@@ -25,6 +25,17 @@ export const envSchema = z
     OTP_MAX_PER_DAY: z.coerce.number().int().min(1).default(1_000),
     /** After someone gives an age under 18, how long before another birth date is accepted. */
     AGE_RETRY_DAYS: z.coerce.number().int().min(1).default(30),
+    S3_REGION: z.string().min(1),
+    /** Private uploads waiting to be processed. Nobody can view these, not even their owner. */
+    S3_INCOMING_BUCKET: z.string().min(1),
+    /** Processed photos, readable only through short-lived signed links. */
+    S3_PHOTOS_BUCKET: z.string().min(1),
+    /** Only for a local stand-in. Amazon S3 needs none of the four settings below. */
+    S3_ENDPOINT: z.url().optional(),
+    /** The same storage as phones reach it. */
+    S3_PUBLIC_ENDPOINT: z.url().optional(),
+    S3_ACCESS_KEY_ID: z.string().optional(),
+    S3_SECRET_ACCESS_KEY: z.string().optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') return;
@@ -40,8 +51,14 @@ export const envSchema = z
         message: 'the consent notice is a draft and needs legal review before production',
       });
     }
-    for (const key of ['DATABASE_URL', 'REDIS_URL', 'AUTH_SECRET', 'PHONE_HASH_KEY'] as const) {
-      if (env[key].includes(LOCAL_PASSWORD)) {
+    for (const key of [
+      'DATABASE_URL',
+      'REDIS_URL',
+      'AUTH_SECRET',
+      'PHONE_HASH_KEY',
+      'S3_SECRET_ACCESS_KEY',
+    ] as const) {
+      if (env[key]?.includes(LOCAL_PASSWORD)) {
         ctx.addIssue({
           code: 'custom',
           path: [key],

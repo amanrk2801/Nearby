@@ -5,10 +5,10 @@ import type { Redis } from 'ioredis';
 import { AppError } from '../../common/http/app-error.js';
 import { ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
+import { RateLimiter } from '../../redis/rate-limiter.js';
 import { REDIS } from '../../redis/redis.module.js';
 import { deriveKey } from './keys.js';
 import { OtpSender } from './otp-sender.js';
-import { RateLimiter } from './rate-limiter.js';
 
 const EXPIRES_IN_SECONDS = 300;
 const RESEND_AFTER_SECONDS = 30;

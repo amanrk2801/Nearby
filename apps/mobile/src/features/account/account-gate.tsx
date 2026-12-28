@@ -5,11 +5,17 @@ import { Button } from '@/components/button';
 import { Screen } from '@/components/screen';
 import { spacing, useTheme } from '@/theme';
 import { useMe, useSignOut } from './api';
+import { PhotosStep } from '../photos/photos-step';
 import { BirthDateStep } from './birth-date-step';
 import { ConsentStep } from './consent-step';
 import { ProfileStep } from './profile-step';
 
-const STEPS = { consent: ConsentStep, birth_date: BirthDateStep, profile: ProfileStep };
+const STEPS = {
+  consent: ConsentStep,
+  birth_date: BirthDateStep,
+  profile: ProfileStep,
+  photos: PhotosStep,
+};
 
 /** Shows its content only once the API says the account has nothing left to complete. */
 export function AccountGate({ children }: { children: ReactNode }) {
