@@ -36,6 +36,17 @@ In a second terminal, run `pnpm mobile` and open the app in an iOS simulator, An
 | `packages/config` | Shared TypeScript and ESLint settings |
 | `infrastructure` | Docker files and benchmarks |
 
+## Branches
+| Branch | Purpose | Receives |
+|---|---|---|
+| `main` | Production | Pull requests from `qa` |
+| `qa` | Testing before release | Pull requests from `dev` |
+| `dev` | Finished work, integrated | Pull requests from feature branches |
+
+Start work from `dev` on a branch such as `milestone-1.4-otp`. Changes move `dev` → `qa` → `main`, and CI must pass at each step. Use merge commits between these three branches, not squash, so their histories stay aligned. Nothing deploys automatically yet.
+
+An urgent production fix branches from `main`, then is merged back into `qa` and `dev`.
+
 ## Database changes
 1. `pnpm --filter @nearby/api db:new --name add_something` creates an empty SQL file in `apps/api/migrations`.
 2. Write the SQL by hand, then update `apps/api/src/database/schema` if the API uses those columns.
