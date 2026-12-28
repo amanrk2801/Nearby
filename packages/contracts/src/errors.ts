@@ -13,6 +13,8 @@ export const ERROR_CODES = [
   'OTP_INCORRECT',
   'OTP_EXPIRED',
   'ACCOUNT_BANNED',
+  'CONSENT_REQUIRED',
+  'UNDERAGE',
   'UNAVAILABLE',
   'INTERNAL',
 ] as const;

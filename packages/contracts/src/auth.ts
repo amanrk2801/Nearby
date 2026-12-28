@@ -37,7 +37,3 @@ export const authSessionSchema = z.object({
 });
 export const authSessionsSchema = z.object({ items: z.array(authSessionSchema) });
 export type AuthSession = z.infer<typeof authSessionSchema>;
-
-/** The signed-in user's own account. */
-export const meSchema = z.object({ id: z.uuid(), status: userStatusSchema });
-export type Me = z.infer<typeof meSchema>;

@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 import type { ColorValue } from 'react-native';
+import { AccountGate } from '@/features/account/account-gate';
 import { fonts, useTheme } from '@/theme';
 
 type IconName = 'navigate-circle' | 'chatbubbles' | 'person-circle';
@@ -20,18 +21,20 @@ const icon = (name: IconName) =>
 export default function TabsLayout() {
   const theme = useTheme();
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: theme.text,
-        tabBarInactiveTintColor: theme.textMuted,
-        tabBarLabelStyle: { fontFamily: fonts.strong, fontSize: 12 },
-        tabBarStyle: { backgroundColor: theme.surface, borderTopColor: theme.border },
-      }}
-    >
-      <Tabs.Screen name="nearby" options={tab('Nearby', 'navigate-circle')} />
-      <Tabs.Screen name="matches" options={tab('Matches', 'chatbubbles')} />
-      <Tabs.Screen name="profile" options={tab('Profile', 'person-circle')} />
-    </Tabs>
+    <AccountGate>
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+          tabBarActiveTintColor: theme.text,
+          tabBarInactiveTintColor: theme.textMuted,
+          tabBarLabelStyle: { fontFamily: fonts.strong, fontSize: 12 },
+          tabBarStyle: { backgroundColor: theme.surface, borderTopColor: theme.border },
+        }}
+      >
+        <Tabs.Screen name="nearby" options={tab('Nearby', 'navigate-circle')} />
+        <Tabs.Screen name="matches" options={tab('Matches', 'chatbubbles')} />
+        <Tabs.Screen name="profile" options={tab('Profile', 'person-circle')} />
+      </Tabs>
+    </AccountGate>
   );
 }

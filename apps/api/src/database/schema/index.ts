@@ -2,3 +2,4 @@
 // truth; an integration test fails if a definition here disagrees with the database.
 export * from './discovery.js';
 export * from './identity.js';
+export * from './profile.js';

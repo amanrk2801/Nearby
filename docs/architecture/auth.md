@@ -78,6 +78,17 @@ stateDiagram-v2
   onboarding --> deleted
 ```
 
+## Onboarding
+`GET /v1/me` lists the steps still to do, and the app shows the first one. The API enforces the same order, so skipping a screen gains nothing. Later milestones add photos and preferences; an account becomes `active` only when all of them are done.
+
+1. **Consent.** The API serves the notice, and each consent stores the version that was shown. Withdrawing marks the record and brings the step back. Production refuses to start while the notice is a draft.
+2. **Date of birth.** Set once, after the app shows the resulting age for confirmation. Correcting a mistake needs support.
+3. **Profile.** Names take letters of any script, but no digits or symbols, which keeps phone numbers and links out.
+
+**Under 18.** The date is discarded and only the time of refusal is kept. The account then accepts no other date for `AGE_RETRY_DAYS` (30 by default, a product choice and not a legal conclusion). This stops guessing on one account; a second phone number gets around it, which is why selfie age checks follow in Phase 6.
+
+**To do in 3.2:** withdrawing consent must also end a running Nearby session and hide the account.
+
 ## Authorization
 Every request passes the checks in this order, and access is denied by default:
 1. Valid token, and the session is still open.

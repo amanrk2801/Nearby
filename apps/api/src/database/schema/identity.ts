@@ -21,6 +21,7 @@ export const users = pgTable('users', {
   phoneE164: text('phone_e164').unique(),
   phoneHmac: bytea('phone_hmac').notNull(),
   birthDate: date('birth_date'),
+  ageRefusedAt: timestamp('age_refused_at', { withTimezone: true }),
   status: userStatus().notNull().default('onboarding'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -40,4 +41,15 @@ export const authSessions = pgTable('auth_sessions', {
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull().defaultNow(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
+});
+
+export const consents = pgTable('consents', {
+  id: id(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id),
+  purpose: text().notNull(),
+  noticeVersion: text('notice_version').notNull(),
+  grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
+  withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
 });
