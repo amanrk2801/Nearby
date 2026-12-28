@@ -19,4 +19,6 @@ export const activeSessions = pgTable('active_sessions', {
   startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
   cellUpdatedAt: timestamp('cell_updated_at', { withTimezone: true }).notNull().defaultNow(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  /** When the person was told that it is about to end. */
+  remindedAt: timestamp('reminded_at', { withTimezone: true }),
 });

@@ -1,5 +1,6 @@
 import { applyDecorators, HttpCode, SetMetadata } from '@nestjs/common';
 import {
+  ApiBearerAuth,
   ApiBody,
   ApiDefaultResponse,
   ApiOperation,
@@ -12,6 +13,14 @@ import { z } from 'zod';
 
 export interface Contract {
   summary: string;
+  /**
+   * Who may call it. There is no default, so the choice is always explicit.
+   * - public: anyone
+   * - signed-in: any account that is not banned or deleted, including one still onboarding
+   * - active: a complete account in good standing
+   * - staff: a moderator or admin, signed in through the company's identity provider
+   */
+  access: 'public' | 'signed-in' | 'active' | 'staff';
   /** Success status, 200 unless given. */
   status?: number;
   params?: z.ZodObject;
@@ -55,6 +64,7 @@ export function ApiContract(contract: Contract): MethodDecorator {
       ApiResponse({ status: Number(code), description, ...content }),
     ),
     ApiDefaultResponse({ description: 'Error', schema: toOpenApi(errorResponseSchema, 'output') }),
+    ...(contract.access === 'public' ? [] : [ApiBearerAuth()]),
     ...properties(contract.params).map((p) => ApiParam(p)),
     ...properties(contract.query).map((p) => ApiQuery(p)),
     ...(contract.body ? [ApiBody({ schema: toOpenApi(contract.body, 'input') })] : []),

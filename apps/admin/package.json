@@ -1,0 +1,33 @@
+{
+  "name": "@nearby/admin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@nearby/contracts": "workspace:*",
+    "@tanstack/react-query": ">=5.100.0 <5.109.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@nearby/config": "workspace:*",
+    "@testing-library/react": "^16.3.0",
+    "@testing-library/user-event": "^14.6.1",
+    "@types/react": "~19.3.0",
+    "@types/react-dom": "~19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "eslint": "catalog:",
+    "jsdom": "^27.0.0",
+    "typescript": "catalog:",
+    "vite": "^8.4.6",
+    "vitest": "catalog:"
+  }
+}

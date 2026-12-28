@@ -22,3 +22,4 @@ allowBuilds:
   # Install-time analytics from swagger-ui-dist.
   '@scarf/scarf': false
   esbuild: false
+  msgpackr-extract: false

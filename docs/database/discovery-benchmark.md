@@ -7,11 +7,12 @@ Reproduce: `bash infrastructure/benchmarks/discovery/run.sh` (about a minute, di
 ## Result, 28 December 2026
 | Concurrent clients | Queries/s | p50 | p95 | p99 |
 |---|---|---|---|---|
-| 1 | 92 | 9.7 ms | 18.2 ms | 23.6 ms |
-| 8 | 331 | 19.3 ms | 54.3 ms | 86.5 ms |
-| 32 | 245 | 100.5 ms | 311.8 ms | 526.8 ms |
+| 1 | 88 | 10.2 ms | 18.7 ms | 29.8 ms |
+| 8 | 563 | 12.7 ms | 23.6 ms | 34.9 ms |
+| 32 | 517 | 47.0 ms | 152.0 ms | 252.7 ms |
 
-- **This replaces the earlier 36 ms figure** (p95, 8 clients). That run had an empty `matches` table.
+- Measured with the query the API really uses (milestone 3.3). The design version gave p95 54.3 ms at 8 clients on the same laptop the same day, so expect runs to differ by a factor of two.
+- Run it with nothing else going on. A run next to the test suite was three times slower.
 - At 32 clients throughput falls while latency climbs, so the laptop is saturated. Clients run back to back with no pause, which is far harsher than 32 real users.
 
 ## Conditions
@@ -41,7 +42,7 @@ From the execution plan of the earlier design run:
 Concurrent writes, session churn, photo and interest loading, connection pooling, later pages, replicas, or production hardware.
 
 ## Before any capacity claim
-1. **Milestone 3.3:** repeat with the final query and review the plan with matches loaded.
+1. **Milestone 3.3:** repeat with the final query. Done; the plan with matches loaded is reviewed in 7.2.
 2. **Phase 3 exit:** API-level test on staging with production-sized RDS, realistic pauses, and writes mixed in.
 3. **Phase 7:** full journey (deck, swipe, chat) at the expected peak plus a safety margin.
 

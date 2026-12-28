@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { StatusScreen } from './status-screen';
 
 jest.mock('@/config/env', () => ({ API_URL: 'http://api.test' }));
@@ -33,6 +33,23 @@ describe('StatusScreen', () => {
     await renderScreen();
     expect(await screen.findByText('API is unavailable')).toBeTruthy();
     expect(screen.getByText('redis: down')).toBeTruthy();
+  });
+
+  it('gives up when the API never answers', async () => {
+    jest.useFakeTimers();
+    jest.spyOn(globalThis, 'fetch').mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new Error('Aborted'));
+          });
+        }),
+    );
+    await renderScreen();
+    expect(screen.getByText('Checking the API…')).toBeTruthy();
+    await act(() => jest.advanceTimersByTimeAsync(8_100));
+    expect(screen.getByText('Cannot reach the API')).toBeTruthy();
+    jest.useRealTimers();
   });
 
   it('rejects a response that does not match the contract', async () => {
