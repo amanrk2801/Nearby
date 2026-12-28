@@ -31,7 +31,7 @@ Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`
 | auth | OTP, tokens, auth sessions | users |
 | users | Account state, consent, deletion, export | – |
 | profiles | `/me`, onboarding steps, profile, interests, preferences | users, media |
-| media | Upload, processing, signed URLs | – |
+| media | Upload, processing, signed URLs, photo review | users |
 | location | Cell validation, travel checks, later live sharing | – |
 | discovery | Nearby sessions, deck, later venues | location, profiles, blocks |
 | swipes | Like and pass | discovery, matches |
@@ -55,7 +55,8 @@ Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`
 | `POST /v1/me/birth-date` | Set once; under-18s are refused |
 | `GET /v1/me/profile` · `PUT /v1/me/profile` | Own profile · create or replace |
 | `PUT /v1/me/preferences` · `PUT /v1/me/interests` | Preferences · interests |
-| `POST /v1/me/photos/uploads` | Get presigned upload |
+| `GET /v1/me/photos` | Own photos with their state, and short-lived links |
+| `POST /v1/me/photos/uploads` | Get a signed link to upload to |
 | `POST /v1/me/photos/:id/complete` · `PUT /v1/me/photos/order` · `DELETE /v1/me/photos/:id` | Finish · reorder · remove |
 | `GET /v1/consent-notice` | The current notice and its version |
 | `GET /v1/me/consents` · `POST /v1/me/consents` · `DELETE /v1/me/consents/:purpose` | List · grant · withdraw |
@@ -129,6 +130,7 @@ To be tuned in beta.
 |---|---|
 | OTP request | 1 per 30 s and 5 per day per number; 60 per hour per IP; 1,000 per day in total |
 | OTP attempts | 5 per code; 200 per hour per IP |
+| Photo uploads | 40 per day |
 | Deck | 30 per 10 minutes |
 | Likes | 100 per day |
 | Messages | 30 per minute; 5 in a row to someone who has never replied |

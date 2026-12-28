@@ -60,19 +60,19 @@ const PROFILE = {
 };
 
 it('goes through onboarding in order', async () => {
-  expect(await steps()).toEqual(['consent', 'birth_date', 'profile']);
+  expect(await steps()).toEqual(['consent', 'birth_date', 'profile', 'photos']);
   expect(codeOf(await born('1998-01-01'))).toBe('CONSENT_REQUIRED');
   expect(codeOf(await call('put', '/me/profile', PROFILE))).toBe('CONSENT_REQUIRED');
 
   expect((await agree()).status).toBe(204);
-  expect(await steps()).toEqual(['birth_date', 'profile']);
+  expect(await steps()).toEqual(['birth_date', 'profile', 'photos']);
   expect(codeOf(await call('put', '/me/profile', PROFILE))).toBe('CONFLICT');
   expect(codeOf(await call('get', '/me/profile'))).toBe('NOT_FOUND');
 
   expect((await born(yearsAgo(25))).status).toBe(204);
   const saved = await call('put', '/me/profile', PROFILE);
   expect(saved.body).toEqual({ ...PROFILE, age: 25 });
-  expect(await steps()).toEqual([]);
+  expect(await steps()).toEqual(['photos']);
 });
 
 describe('consent', () => {

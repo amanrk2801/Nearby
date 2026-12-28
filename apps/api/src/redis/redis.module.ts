@@ -2,12 +2,15 @@ import { Global, Inject, Logger, Module, type OnApplicationShutdown } from '@nes
 import { Redis } from 'ioredis';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
+import { RateLimiter } from './rate-limiter.js';
+import { REDIS } from './redis.token.js';
 
-export const REDIS = Symbol('REDIS');
+export { REDIS };
 
 @Global()
 @Module({
   providers: [
+    RateLimiter,
     {
       provide: REDIS,
       inject: [ENV],
@@ -25,7 +28,7 @@ export const REDIS = Symbol('REDIS');
       },
     },
   ],
-  exports: [REDIS],
+  exports: [REDIS, RateLimiter],
 })
 export class RedisModule implements OnApplicationShutdown {
   constructor(@Inject(REDIS) private readonly redis: Redis) {}

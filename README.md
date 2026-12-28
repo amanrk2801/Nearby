@@ -2,7 +2,7 @@
 
 Real-time nearby social discovery for adults: dating, friendship and conversation. Design and decisions are in [docs/](docs/README.md).
 
-**State:** foundation and accounts (milestones 1.1 to 2.1). You can sign in and create a profile; photos come next.
+**State:** foundation and accounts (milestones 1.1 to 2.2). You can sign in and create a profile with photos; interests and preferences come next.
 
 ## Set up
 You need Node.js 24, [pnpm](https://pnpm.io/installation) 11 and Docker.
@@ -11,7 +11,7 @@ You need Node.js 24, [pnpm](https://pnpm.io/installation) 11 and Docker.
 pnpm install
 cp apps/api/.env.example apps/api/.env
 cp apps/mobile/.env.example apps/mobile/.env
-pnpm infra:up      # PostgreSQL + PostGIS and Redis in Docker
+pnpm infra:up      # PostgreSQL + PostGIS, Redis and photo storage in Docker
 pnpm db:migrate
 pnpm dev           # API on http://localhost:3000
 ```
@@ -21,13 +21,16 @@ In a second terminal, run `pnpm mobile` and open the app in an iOS simulator, An
 
 **To sign in,** enter any valid Indian mobile number. No SMS is sent: the API terminal prints `Sign-in code for number ending 3210: 123456`. "Connection check" on the welcome screen shows whether the app can reach the API.
 
-**After pulling changes,** run `pnpm install` and `pnpm db:migrate`, then compare `apps/api/.env` with `.env.example`. The API names any missing setting when it starts.
+**Photos** go from the phone straight to storage. On Android or a real phone, set `S3_PUBLIC_ENDPOINT` in `apps/api/.env` to your computer's Wi-Fi address with port 7070. Storage is therefore open to your Wi-Fi network, with the password in this repository: use test photos only. New photos stay "In review" until you run `pnpm photos:approve`.
+
+**After pulling changes,** run `pnpm install`, `pnpm infra:up` and `pnpm db:migrate`, then compare `apps/api/.env` with `.env.example`. The API names any missing setting when it starts.
 
 ## Commands
 | Command | Does |
 |---|---|
 | `pnpm check` | Everything CI's first job runs: lint, types, unit tests, build, formatting |
 | `pnpm test:integration` | Tests against real PostGIS and Redis. **Empties the `nearby_test` database**, never `nearby` |
+| `pnpm photos:approve` | Approve all waiting photos. Local development only |
 | `pnpm format` | Format all files |
 | `pnpm infra:down` | Stop the containers and keep the data |
 
@@ -68,6 +71,7 @@ Never edit a migration that has been merged. Add a new one.
 | Problem | Fix |
 |---|---|
 | App says "Cannot reach the API" | Check that `pnpm dev` is running, that `EXPO_PUBLIC_API_URL` has your current Wi-Fi address, and that a phone is on the same Wi-Fi. Windows Firewall may need to allow Node.js. Then restart `pnpm mobile` |
-| Port already in use | Set `NEARBY_PG_PORT` or `NEARBY_REDIS_PORT` before `pnpm infra:up`, and update `apps/api/.env` |
+| Photos cannot be sent | Check `S3_PUBLIC_ENDPOINT` in `apps/api/.env`, restart `pnpm dev`, and allow port 7070 in Windows Firewall |
+| Port already in use | Set `NEARBY_PG_PORT`, `NEARBY_REDIS_PORT` or `NEARBY_S3_PORT` before `pnpm infra:up`, and update `apps/api/.env` |
 | Changes to `infrastructure/docker/postgres` have no effect | They run only for a new volume. `docker compose -f infrastructure/docker/compose.yaml down -v` recreates it and **erases local data** |
 | Editor cannot find `@nearby/contracts` | `pnpm --filter @nearby/contracts build` |

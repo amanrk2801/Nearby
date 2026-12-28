@@ -15,6 +15,27 @@ Automated tests will enforce 3 and 4 from milestone 3.3: every response contract
 
 **Live sharing (later)** is a separate consent and data path. Both people accept, it lasts 15, 30 or 60 minutes, either can stop it, a banner stays visible, and positions sit only in Redis until expiry. They go only to the other person's authenticated socket. Blocking or unmatching stops it immediately.
 
+## Photos
+```mermaid
+stateDiagram-v2
+  [*] --> uploading: signed link, 10 minutes, one exact size
+  uploading --> processing: phone says it is done
+  processing --> in_review: rebuilt from pixels
+  processing --> rejected: damaged, not a JPEG or too small
+  in_review --> approved: staff
+  in_review --> rejected: staff
+```
+- **Hidden data.** The worker rebuilds each photo from its pixels, so GPS, camera details, embedded previews and anything appended to the file are lost. The app does this too before sending, but the server does not rely on it.
+- **Uploads are never viewable.** They go to a separate private bucket, are read once by the worker and erased.
+- **What is checked is what is kept.** Each processing run writes to its own random location and only one can become the photo, so swapping the upload during processing has no effect.
+- **Only `approved` photos may be shown to others.** The database refuses to approve an unprocessed photo.
+- **Erasing cannot be forgotten.** Deleting a photo or an account queues its files in the same transaction, by trigger. The worker erases them and retries until it succeeds. A viewing link already handed out stops working once the file is gone.
+- PostgreSQL holds the state. The queue only makes the worker start sooner; it also looks for missed work every minute.
+
+**Set up with AWS:** both buckets private with public access blocked, a rule that deletes incoming files after one day (a link can be reused after the photo is removed), and CloudFront signed URLs in place of S3 ones.
+
+**Not covered yet:** automatic checks for nudity, minors and stolen photos (6.3), and the moderators' screen (6.1).
+
 ## Main threats
 | Threat | Control |
 |---|---|

@@ -7,6 +7,7 @@ import { Button } from '@/components/button';
 import { Screen } from '@/components/screen';
 import { useMyProfile, useSignOut } from '@/features/account/api';
 import { GENDERS } from '@/features/account/genders';
+import { PhotoGrid } from '@/features/photos/photo-grid';
 import { request } from '@/services/api';
 import { radius, spacing, useTheme } from '@/theme';
 
@@ -45,6 +46,7 @@ export function ProfileScreen() {
           {profile.bio && <AppText>{profile.bio}</AppText>}
         </View>
       )}
+      <PhotoGrid />
       {profileError && <AppText color="negative">{profileError.message}</AppText>}
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         <AppText variant="strong">Signed-in devices</AppText>
