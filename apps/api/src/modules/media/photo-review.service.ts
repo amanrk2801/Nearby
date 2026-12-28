@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, isNotNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { DB, type Database } from '../../database/database.module.js';
 import { moderationActions, userPhotos } from '../../database/schema/index.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -35,7 +35,11 @@ export class PhotoReviewService {
         .where(
           and(
             eq(userPhotos.id, photoId),
-            eq(userPhotos.status, 'pending'),
+            // An approved photo can still turn out to be against the rules.
+            inArray(
+              userPhotos.status,
+              decision === 'approve' ? ['pending'] : ['pending', 'approved'],
+            ),
             isNotNull(userPhotos.processedAt),
           ),
         )

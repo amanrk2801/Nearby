@@ -15,6 +15,9 @@ import type { Env } from '../config/env.js';
 
 const UPLOAD_LINK_SECONDS = 600;
 const VIEW_LINK_SECONDS = 900;
+/** Signing is most of the work of a deck, and phones keep a picture only while its link is the same. */
+const REUSE_LINK_MS = 300_000;
+const LINKS_KEPT = 50_000;
 
 export type Bucket = 'incoming' | 'photos';
 
@@ -25,6 +28,8 @@ export class StorageService implements OnApplicationShutdown {
   /** Signs links for the address phones use, which differs only in local development. */
   private readonly signer: S3Client;
   private readonly buckets: Record<Bucket, string>;
+  /** Oldest first. */
+  private readonly links = new Map<string, { url: Promise<string>; until: number }>();
 
   constructor(@Inject(ENV) env: Env) {
     const connect = (endpoint: string | undefined) =>
@@ -69,12 +74,22 @@ export class StorageService implements OnApplicationShutdown {
     return { url, headers: { 'Content-Type': contentType } };
   }
 
+  /** Works for 10 to 15 minutes, because a link is given out again for the first five. */
   viewLink(bucket: Bucket, key: string): Promise<string> {
-    return getSignedUrl(
+    const id = `${bucket}/${key}`;
+    const kept = this.links.get(id);
+    if (kept && kept.until > Date.now()) return kept.url;
+    const url = getSignedUrl(
       this.signer,
       new GetObjectCommand({ Bucket: this.buckets[bucket], Key: key }),
       { expiresIn: VIEW_LINK_SECONDS },
     );
+    this.links.delete(id);
+    this.links.set(id, { url, until: Date.now() + REUSE_LINK_MS });
+    url.catch(() => this.links.delete(id));
+    const [oldest] = this.links.keys();
+    if (oldest !== undefined && this.links.size > LINKS_KEPT) this.links.delete(oldest);
+    return url;
   }
 
   /** Size in bytes, or null when there is no such file. */

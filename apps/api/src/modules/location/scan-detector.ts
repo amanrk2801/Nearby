@@ -53,6 +53,21 @@ export class ScanDetector {
     };
   }
 
+  /** When the person was last in a cell other than this one today, or null. */
+  async leftAt(userId: string, cell: Position): Promise<Date | null> {
+    const last = await this.redis.hgetall(`cell:last:${userId}:${today()}`);
+    if (!last.hash || last.hash === this.hash(userId, cell)) return null;
+    return new Date(Number(last.at));
+  }
+
+  /** The time stays the same while the cell does. */
+  async remember(userId: string, cell: Position): Promise<void> {
+    const key = `cell:last:${userId}:${today()}`;
+    const hash = this.hash(userId, cell);
+    if ((await this.redis.hget(key, 'hash')) === hash) return;
+    await this.redis.multi().hset(key, { hash, at: Date.now() }).expire(key, DAY).exec();
+  }
+
   /** After an accepted move to another cell. */
   async moved(userId: string, cells: number, isNew: boolean): Promise<void> {
     const key = `moves:${userId}:${today()}`;

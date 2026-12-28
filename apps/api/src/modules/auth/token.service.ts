@@ -8,7 +8,7 @@ import { AppError } from '../../common/http/app-error.js';
 import { ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
 import { DB, type Database } from '../../database/database.module.js';
-import { authSessions, users } from '../../database/schema/index.js';
+import { activeSessions, authSessions, users } from '../../database/schema/index.js';
 import { RealtimePublisher } from '../realtime/realtime.publisher.js';
 import { deriveKey } from './keys.js';
 
@@ -115,6 +115,7 @@ export class TokenService {
         .update(authSessions)
         .set({ revokedAt: sql`now()` })
         .where(eq(authSessions.id, sessionId));
+      await tx.delete(activeSessions).where(eq(activeSessions.userId, session.userId));
       this.logger.warn({ sessionId }, 'Refresh token reused: session ended');
       return null;
     });
@@ -187,13 +188,22 @@ export class TokenService {
       .orderBy(desc(authSessions.lastUsedAt));
   }
 
-  /** Ends one of the user's own sessions. False if there is no such session. */
+  /**
+   * Ends one of the user's own sessions. False if there is no such session. Nearby goes off as well:
+   * the phone that switched it on may be this one, and could no longer switch it off.
+   */
   async endSession(userId: string, sessionId: string): Promise<boolean> {
-    const ended = await this.db
-      .update(authSessions)
-      .set({ revokedAt: sql`now()` })
-      .where(and(this.liveSessionsOf(userId), eq(authSessions.id, sessionId)))
-      .returning({ id: authSessions.id });
+    const ended = await this.db.transaction(async (tx) => {
+      const rows = await tx
+        .update(authSessions)
+        .set({ revokedAt: sql`now()` })
+        .where(and(this.liveSessionsOf(userId), eq(authSessions.id, sessionId)))
+        .returning({ id: authSessions.id });
+      if (rows.length > 0) {
+        await tx.delete(activeSessions).where(eq(activeSessions.userId, userId));
+      }
+      return rows;
+    });
     await this.realtime.recheck(userId);
     return ended.length > 0;
   }

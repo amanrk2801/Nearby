@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { ageOn, MIN_AGE, todayInIndia } from '@nearby/contracts';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { AppError } from '../../common/http/app-error.js';
 import { ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
@@ -18,15 +18,25 @@ export class UsersService {
   /** The account for a verified number, created on first sign-in. Safe when called twice at once. */
   async findOrCreate(phone: string) {
     const phoneHmac = createHmac('sha256', this.env.PHONE_HASH_KEY).update(phone).digest();
-    // A hash kept by a deleted account means it was suspended. A new account does not undo that.
-    const [left] = await this.db
-      .select({ id: users.id })
+    // A hash kept by a deleted account means that something still applies to this number.
+    const left = await this.db
+      .select({
+        status: users.returnStatus,
+        reviewHoldAt: users.reviewHoldAt,
+        ageRefusedAt: users.ageRefusedAt,
+      })
       .from(users)
       .where(and(eq(users.phoneHmac, phoneHmac), eq(users.status, 'deleted')))
-      .limit(1);
+      .orderBy(desc(users.deletedAt));
     await this.db
       .insert(users)
-      .values({ phoneE164: phone, phoneHmac, ...(left && { status: 'suspended' as const }) })
+      .values({
+        phoneE164: phone,
+        phoneHmac,
+        ...(left.some(({ status }) => status === 'suspended') && { status: 'suspended' as const }),
+        reviewHoldAt: left.find((before) => before.reviewHoldAt)?.reviewHoldAt ?? null,
+        ageRefusedAt: left.find((before) => before.ageRefusedAt)?.ageRefusedAt ?? null,
+      })
       .onConflictDoNothing();
     const [user] = await this.db
       .select({ id: users.id, status: users.status })
@@ -34,6 +44,11 @@ export class UsersService {
       .where(eq(users.phoneE164, phone));
     if (!user) throw new Error('Account was not created');
     return user;
+  }
+
+  /** Only for choosing a budget. The answer must never reach whoever asked. */
+  async isKnown(phone: string): Promise<boolean> {
+    return (await this.db.$count(users, eq(users.phoneE164, phone))) > 0;
   }
 
   async phone(userId: string): Promise<string> {

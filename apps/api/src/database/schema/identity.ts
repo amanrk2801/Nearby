@@ -19,12 +19,14 @@ const id = () =>
 export const users = pgTable('users', {
   id: id(),
   phoneE164: text('phone_e164').unique(),
-  /** Null only once the account is deleted. */
+  /** Null once the account is deleted, unless the number must still be recognised. */
   phoneHmac: bytea('phone_hmac'),
   birthDate: date('birth_date'),
   ageRefusedAt: timestamp('age_refused_at', { withTimezone: true }),
   /** Hidden until a moderator has looked at an urgent report. */
   reviewHoldAt: timestamp('review_hold_at', { withTimezone: true }),
+  /** Only on a deleted account: what the same number gets when it returns. */
+  returnStatus: userStatus('return_status'),
   status: userStatus().notNull().default('onboarding'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

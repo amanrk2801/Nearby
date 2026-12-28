@@ -5,13 +5,12 @@ import { sql } from 'drizzle-orm';
 import { AppError } from '../../common/http/app-error.js';
 import { responseDue, RESPONSE_POLICY } from '../../config/policies.js';
 import { DB, type Database } from '../../database/database.module.js';
-import { pair } from '../../database/pair-lock.js';
+import { pair, type Transaction } from '../../database/pair-lock.js';
 import { RateLimiter } from '../../redis/rate-limiter.js';
 import { StorageService } from '../../storage/storage.service.js';
 import { ServedDeck } from '../discovery/served-deck.js';
 import { photoKeys } from '../media/photo-keys.js';
 import { RealtimePublisher } from '../realtime/realtime.publisher.js';
-import { AccountStatusService } from '../users/account-status.service.js';
 import { BlocksService } from './blocks.service.js';
 
 /** These cannot wait for the next working day. */
@@ -44,45 +43,68 @@ export class ReportsService {
     private readonly served: ServedDeck,
     private readonly limiter: RateLimiter,
     private readonly blocks: BlocksService,
-    private readonly status: AccountStatusService,
     private readonly realtime: RealtimePublisher,
   ) {}
 
   async report(userId: string, request: ReportRequest): Promise<void> {
     const conversationId = await this.relation(userId, request.userId);
-    const id = randomUUID();
-    const evidence = await this.collect(id, userId, request.userId, conversationId);
-    await this.db.execute(sql`
-      INSERT INTO reports (id, reporter_id, reported_id, conversation_id, reason, details, evidence,
-                           due_at, policy_version)
-      VALUES (${id}, ${userId}, ${request.userId}, ${conversationId}, ${request.reason},
-              ${request.details ?? null}, ${JSON.stringify(evidence)}::jsonb,
-              ${responseDue(request.reason)}, ${RESPONSE_POLICY.version})`);
-    if (URGENT_REASONS.includes(request.reason) && !evidence.frequentReporter) {
-      await this.hold(userId, request.userId);
-    }
+    if (!(await this.isWaiting(userId, request))) await this.save(userId, request, conversationId);
     // Only after the evidence is safe.
     if (request.block) await this.blocks.block(userId, request.userId);
-    if (URGENT_REASONS.includes(request.reason)) {
+  }
+
+  /** The same report again adds nothing, and very many of them would bury everybody else's. */
+  private async isWaiting(userId: string, request: ReportRequest): Promise<boolean> {
+    const { rows } = await this.db.execute(sql`
+      SELECT 1 FROM reports WHERE reporter_id = ${userId} AND reported_id = ${request.userId}
+        AND reason = ${request.reason} AND status IN ('open', 'in_review') LIMIT 1`);
+    return rows.length > 0;
+  }
+
+  private async save(
+    userId: string,
+    request: ReportRequest,
+    conversationId: string | null,
+  ): Promise<void> {
+    const id = randomUUID();
+    const evidence = await this.collect(id, userId, request.userId, conversationId);
+    const urgent = URGENT_REASONS.includes(request.reason) && !evidence.frequentReporter;
+    const held = await this.db.transaction(async (tx) => {
+      const held = urgent && (await this.hold(tx, userId, request.userId));
+      await tx.execute(sql`
+        INSERT INTO reports (id, reporter_id, reported_id, conversation_id, reason, details,
+                             evidence, due_at, policy_version)
+        VALUES (${id}, ${userId}, ${request.userId}, ${conversationId}, ${request.reason},
+                ${request.details ?? null}, ${JSON.stringify(evidence)}::jsonb,
+                ${responseDue(request.reason)}, ${RESPONSE_POLICY.version})`);
+      return held;
+    });
+    if (held) await this.realtime.recheck(request.userId);
+    if (urgent) {
       // Production alerts on this line.
       this.logger.error({ reportId: id, reason: request.reason }, 'Urgent report');
     }
   }
 
   /**
-   * Hides an account until a moderator has looked. Someone whose earlier report against the same
-   * person was dismissed cannot do this to them again.
+   * Hides an account until a moderator has looked. This could be used against people, so it takes
+   * a reporter in good standing: not hidden or suspended themselves, no earlier urgent
+   * report about this person, and none about anybody that was dismissed. Their report is still saved.
    */
-  private async hold(reporterId: string, reportedId: string): Promise<void> {
-    const { rows } = await this.db.execute(sql`
-      UPDATE users SET review_hold_at = now()
+  private async hold(tx: Transaction, reporterId: string, reportedId: string): Promise<boolean> {
+    const urgent = `{${URGENT_REASONS.join(',')}}`;
+    const { rows } = await tx.execute(sql`
+      UPDATE users SET review_hold_at = now(), status = 'onboarding', updated_at = now()
       WHERE id = ${reportedId} AND review_hold_at IS NULL AND status IN ('onboarding', 'active')
+        AND EXISTS (SELECT 1 FROM users me WHERE me.id = ${reporterId} AND me.status = 'active')
         AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.reporter_id = ${reporterId}
-                        AND r.reported_id = ${reportedId} AND r.status = 'dismissed')
+          AND r.reason = ANY (${urgent}::report_reason[])
+          AND (r.reported_id = ${reportedId}
+               OR (r.status = 'dismissed' AND r.created_at > now() - interval '90 days')))
       RETURNING id`);
-    if (rows.length === 0) return;
-    await this.status.refresh(reportedId);
-    await this.realtime.recheck(reportedId);
+    if (rows.length === 0) return false;
+    await tx.execute(sql`DELETE FROM active_sessions WHERE user_id = ${reportedId}`);
+    return true;
   }
 
   /** The conversation, if they ever matched. Throws unless the reporter has met this person here. */

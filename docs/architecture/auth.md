@@ -13,8 +13,8 @@ sequenceDiagram
   App->>API: otp/request (+91 number)
   API->>Redis: rate limits, store keyed hash of code (5 min)
   API->>SMS: send code
-  API-->>App: 202 (always the same)
-  App->>API: otp/verify (number, code)
+  API-->>App: 202 with a challenge ID (always the same shape)
+  App->>API: otp/verify (number, code, challenge ID)
   API->>Redis: atomically check and consume, max 5 attempts
   API->>DB: find or create user, create auth session
   API-->>App: access token (10 min) + refresh token
@@ -36,7 +36,7 @@ sequenceDiagram
 
 - **Theft detection.** Each refresh replaces the token. If an old one is used again, the whole session is revoked.
 - **Lost responses.** Each token's successor is derived from it with a server key (HMAC), so an app that repeats the last refresh within 60 seconds gets the same answer instead of being signed out. Nothing extra is stored, and only the immediately previous token qualifies.
-- **Immediate cut-off.** Every authenticated request reads the session and account state from PostgreSQL, by primary key. Logout, suspension and ban therefore apply to the next request, with no second list in Redis to keep in step. When sockets and Nearby sessions exist, the same actions must also close those.
+- **Immediate cut-off.** Every authenticated request reads the session and account state from PostgreSQL, by primary key. Logout, suspension and ban therefore apply to the next request, with no second list in Redis to keep in step. The same actions close the socket and end Nearby Mode, also when a stolen token is noticed.
 - **No profile data in the JWT**, so it cannot go stale or leak.
 - If Redis is down, sign-in fails closed. Refresh and signed-in requests still work from PostgreSQL.
 - Changing `AUTH_SECRET` signs everyone out. Changing `PHONE_HASH_KEY` breaks recognition of banned numbers.
@@ -44,8 +44,9 @@ sequenceDiagram
 ## OTP risks
 | Risk | Control |
 |---|---|
-| Paid-SMS fraud | +91 only, limits per number and IP, daily ceiling for the whole service. Device attestation and a spend alarm are still to come |
+| Paid-SMS fraud | +91 only, limits per number and network (IPv6 counts per /64), and a daily ceiling for the whole service, counted apart for numbers with and without an account. Over the ceiling the answer stays the same, no code goes out and an error is logged. Device attestation and a spend alarm are still to come |
 | Guessing | 6 digits, 5 attempts, 5 minutes. Checking and using up a code is one atomic Redis step |
+| Spoiling somebody's code | A code only works with the challenge ID from the request that sent it, so guesses by a stranger do not count against it |
 | Redis contents leaking | Only keyed hashes of numbers, IP addresses and codes |
 | Finding out who has an account | Identical responses |
 | Recycled phone number | Long-dormant account plus a new device requires a selfie check before access |
@@ -62,7 +63,7 @@ The provider sits behind an `OtpSender` interface. Compare MSG91 and at least on
 | Play Integrity and App Attest | Public launch |
 | Selfie check for recycled numbers; alerts for sign-ins on new devices | Beta |
 
-Known limit: anyone can use up a number's daily codes by requesting them, which blocks that person's new sign-ins for up to a day. Existing sessions are unaffected. Attestation reduces this.
+Known limit: anyone can use up a number's daily codes by requesting them, which blocks that person's new sign-ins for up to a day. Existing sessions are unaffected, and so are codes for deleting an account or getting a copy of the data. Attestation reduces this.
 
 ## Account states
 ```mermaid

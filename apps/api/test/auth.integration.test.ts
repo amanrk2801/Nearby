@@ -1,6 +1,12 @@
 import type { Server } from 'node:http';
 import { Controller, Get, type INestApplication, Module } from '@nestjs/common';
-import { authSessionsSchema, errorResponseSchema, meSchema, tokensSchema } from '@nearby/contracts';
+import {
+  authSessionsSchema,
+  errorResponseSchema,
+  meSchema,
+  signInCodeSchema,
+  tokensSchema,
+} from '@nearby/contracts';
 import type { Redis } from 'ioredis';
 import { SignJWT } from 'jose';
 import { Pool } from 'pg';
@@ -32,7 +38,7 @@ let lines: string[] = [];
 
 beforeAll(async () => {
   app = await createApp(
-    { ...testEnv, LOG_LEVEL: 'info', OTP_MAX_PER_PHONE_PER_DAY: 3 },
+    { ...testEnv, LOG_LEVEL: 'info', OTP_MAX_PER_PHONE_PER_DAY: 3, OTP_MAX_PER_DAY: 20 },
     { imports: [MembersModule], logStream: { write: (line) => void lines.push(line) } },
   );
   await app.init();
@@ -45,6 +51,7 @@ afterAll(async () => {
   await db.end();
 });
 beforeEach(async () => {
+  challenges.clear();
   await db.query('TRUNCATE users CASCADE');
   await redis.flushdb();
   lines = [];
@@ -52,9 +59,17 @@ beforeEach(async () => {
 
 const api = () => request(server);
 const errorOf = (res: request.Response) => errorResponseSchema.parse(res.body).error;
-const requestCode = (phone = PHONE) => api().post('/v1/auth/otp/request').send({ phone });
-const verify = (code: string, phone = PHONE) =>
-  api().post('/v1/auth/otp/verify').send({ phone, code, deviceLabel: 'Test phone' });
+const NOWHERE = '0198c5a0-0000-7000-8000-000000000000';
+/** The latest challenge of each number, as its phone would remember it. */
+const challenges = new Map<string, string>();
+async function requestCode(phone = PHONE) {
+  const res = await api().post('/v1/auth/otp/request').send({ phone });
+  const parsed = signInCodeSchema.safeParse(res.body);
+  if (parsed.success) challenges.set(phone, parsed.data.challengeId);
+  return res;
+}
+const verify = (code: string, phone = PHONE, challengeId = challenges.get(phone) ?? NOWHERE) =>
+  api().post('/v1/auth/otp/verify').send({ phone, code, challengeId, deviceLabel: 'Test phone' });
 const refresh = (refreshToken: string) => api().post('/v1/auth/refresh').send({ refreshToken });
 const me = (accessToken: string) => api().get('/v1/me').auth(accessToken, { type: 'bearer' });
 /** The code as a developer would read it: from the log. */
@@ -64,7 +79,7 @@ const wrong = (code: string) => (code === '000000' ? '000001' : '000000');
 
 async function signIn(phone = PHONE) {
   lines = [];
-  await requestCode(phone).expect(202);
+  expect((await requestCode(phone)).status).toBe(202);
   const res = await verify(lastCode(), phone).expect(200);
   return tokensSchema.parse(res.body);
 }
@@ -77,7 +92,7 @@ describe('requesting a code', () => {
     await allowResend();
     const second = await requestCode();
     expect(second.status).toBe(first.status);
-    expect(second.body).toEqual(first.body);
+    expect(second.body).toEqual({ ...first.body, challengeId: expect.any(String) as string });
   });
 
   it.each(['9876500001', '+14155550100', '+915876500001', '+9198765000011', ''])(
@@ -89,7 +104,7 @@ describe('requesting a code', () => {
   );
 
   it('limits resending and says how long to wait', async () => {
-    await requestCode().expect(202);
+    expect((await requestCode()).status).toBe(202);
     const res = await requestCode();
     expect(res.status).toBe(429);
     const { retryAfterSeconds } = errorOf(res);
@@ -100,11 +115,26 @@ describe('requesting a code', () => {
 
   it('limits codes per number per day, without affecting other numbers', async () => {
     for (let i = 0; i < 3; i++) {
-      await requestCode().expect(202);
+      expect((await requestCode()).status).toBe(202);
       await allowResend();
     }
-    await requestCode().expect(429);
-    await requestCode(OTHER).expect(202);
+    expect((await requestCode()).status).toBe(429);
+    expect((await requestCode(OTHER)).status).toBe(202);
+  });
+
+  it('has a daily ceiling for new numbers that others do not notice', async () => {
+    await signIn();
+    await allowResend();
+    for (let i = 10; i < 30; i++) await requestCode(`+9198765100${i}`);
+    lines = [];
+    const res = await requestCode(OTHER);
+    // The same answer as always, but no code, and somebody is told.
+    expect(res.status).toBe(202);
+    expect(signInCodeSchema.safeParse(res.body).success).toBe(true);
+    expect(lastCode()).toBe('');
+    expect(lines.join('')).toContain('daily number of codes');
+    // People with an account still get theirs.
+    await signIn();
   });
 
   it('sends only one code when asked many times at once', async () => {
@@ -144,6 +174,12 @@ describe('verifying a code', () => {
     expect(errorOf(await verify(code, '+919876500003')).code).toBe('OTP_EXPIRED');
   });
 
+  it('does not accept a right code without the challenge it was sent for', async () => {
+    await requestCode();
+    expect(errorOf(await verify(lastCode(), PHONE, NOWHERE)).code).toBe('OTP_EXPIRED');
+    await verify(lastCode()).expect(200);
+  });
+
   it('replaces an earlier code', async () => {
     await requestCode();
     const old = lastCode();
@@ -151,6 +187,16 @@ describe('verifying a code', () => {
     await requestCode();
     if (old !== lastCode()) expect(errorOf(await verify(old)).code).toBe('OTP_INCORRECT');
     await verify(lastCode()).expect(200);
+  });
+
+  it('cannot be spoilt by somebody who only knows the number', async () => {
+    await requestCode();
+    const code = lastCode();
+    const own = challenges.get(PHONE);
+    for (let i = 0; i < 6; i++) await verify('000000', PHONE, NOWHERE).expect(400);
+    await allowResend();
+    await requestCode();
+    await verify(code, PHONE, own).expect(200);
   });
 
   it('refuses a banned account', async () => {

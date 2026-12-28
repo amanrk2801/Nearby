@@ -10,7 +10,7 @@ For the on-call engineer. Status: draft. **Who must be told, and how fast, is de
 | What leaked or is misused | Step |
 |---|---|
 | One account | Suspend it in the staff app. This also ends its sessions |
-| A staff account | Disable it at the identity provider, then set `disabled_at` in `staff_users` |
+| A staff account | Disable it at the identity provider, then run `UPDATE staff_users SET is_active = false WHERE email = '…'` as the database owner. It applies to the next request |
 | Sign-in tokens or `AUTH_SECRET` | Change `AUTH_SECRET` and restart. Every token stops at once, because both kinds are made with it, and everybody signs in again |
 | Database password | Change it, restart the API and worker, and end other connections |
 | Storage key | Change it. Links already handed out stop working with the old key |

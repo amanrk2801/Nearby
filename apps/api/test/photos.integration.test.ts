@@ -305,10 +305,14 @@ describe('review', () => {
 
     const results = await Promise.all([
       review.decide(id, 'approve', staff),
-      review.decide(id, 'reject', staff),
+      review.decide(id, 'approve', staff),
     ]);
     expect(results.filter(Boolean)).toHaveLength(1);
     const actions = await db.query('SELECT staff_id, subject_id FROM moderation_actions');
     expect(actions.rows).toEqual([{ staff_id: staff, subject_id: userId }]);
+
+    // An approved photo can still be taken down, but a rejected one does not come back.
+    expect(await review.decide(id, 'reject', staff)).toBe(true);
+    expect(await review.decide(id, 'approve', staff)).toBe(false);
   });
 });

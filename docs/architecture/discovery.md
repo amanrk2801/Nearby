@@ -48,7 +48,7 @@ Snapping limits what one answer reveals. It does **not** stop spoofing, does not
 
 Layers 5 to 7 produce a risk score that slows or challenges an account. They never ban automatically, because GPS errors and shared networks cause false alarms.
 
-**Built so far:** layers 1 to 4, 6 and 8, the selfie check of layer 7 up to its provider, and from layer 5 the mock-location flag and impossible travel within a session. Refusals are noted in `risk_signals` by kind and time, never with a position. **Not built:** device attestation, which needs the store accounts (D4). Travel is not compared across sessions, because that would mean keeping someone's last cell after they switch off; the cap on cells per day covers that gap.
+**Built so far:** layers 1 to 4, 6 and 8, the selfie check of layer 7 up to its provider, and from layer 5 the mock-location flag and impossible travel within a session. Refusals are noted in `risk_signals` by kind and time, never with a position. **Not built:** device attestation, which needs the store accounts (D4). Travel is not compared across sessions, because that would mean keeping someone's last cell after they switch off. The five-minute wait does span sessions: Redis keeps a keyed hash of the last cell for the day, which shows only whether the next one differs.
 
 **Scan detection** looks for 15 or more cells in a day with fewer than 5 swipes, 24 moves between 4 cells or fewer, and one unanswered person seen from 5 cells. It keeps keyed hashes for a day, never cells. A finding cuts decks to 5 per 10 minutes and is shown to staff.
 
@@ -60,7 +60,7 @@ Layers 5 to 7 produce a risk score that slows or challenges an account. They nev
 | Rule | Value |
 |---|---|
 | Duration | 1, 2 or 4 hours; server maximum 4 |
-| Cell refresh | App in foreground only, at most once every 5 minutes |
+| Cell refresh | App in foreground only, at most once every 5 minutes, also after switching off and on |
 | Implausible travel | Above 45 m/s, reject the update and note a risk signal |
 | Cells per account per day | 40, counted with keyed hashes that change per person and day |
 | Starts per day | 40 |

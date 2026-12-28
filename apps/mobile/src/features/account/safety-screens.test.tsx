@@ -5,6 +5,7 @@ import * as Sharing from 'expo-sharing';
 import type { ReactElement } from 'react';
 import { Linking } from 'react-native';
 import * as api from '@/services/api';
+import { press } from '@/testing/press';
 import { SettingsScreen } from '../settings/settings-screen';
 import { VerificationScreen } from '../verification/verification-screen';
 import { ExportScreen } from './export-screen';
@@ -97,9 +98,6 @@ const show = (what: ReactElement) =>
       {what}
     </QueryClientProvider>,
   );
-const press = async (label: string) => {
-  await fireEvent.press(await screen.findByLabelText(label));
-};
 
 describe('verified badge', () => {
   it('asks for agreement first, then opens the provider’s page', async () => {

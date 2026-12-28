@@ -11,6 +11,10 @@ import { developmentStaffToken } from '../src/modules/auth/staff-token.js';
 import { TokenService } from '../src/modules/auth/token.service.js';
 import { CONSENT_NOTICE } from '../src/modules/users/consent-notice.js';
 import { UsersService } from '../src/modules/users/users.service.js';
+import { DB, type Database } from '../src/database/database.module.js';
+import { Housekeeping } from '../src/maintenance/housekeeping.js';
+import { PushQueue } from '../src/modules/notifications/push-queue.js';
+import { RealtimePublisher } from '../src/modules/realtime/realtime.publisher.js';
 import { OWNER_URL, testEnv } from './env.js';
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
@@ -50,6 +54,14 @@ export async function startTestApi(env: Partial<Env> = {}, overrides?: AppOverri
       const req = request(server)[method](`/v1${path}`);
       return (as ? req.auth(as.token, { type: 'bearer' }) : req).send(body);
     },
+    /** What the worker does every minute. */
+    housekeeping: () =>
+      new Housekeeping(
+        app.get<Database>(DB),
+        testEnv,
+        app.get(RealtimePublisher),
+        app.get(PushQueue),
+      ),
     /** Empties the database and the limits kept in Redis. */
     async reset() {
       await db.query('TRUNCATE users, staff_users, photo_erasures CASCADE');

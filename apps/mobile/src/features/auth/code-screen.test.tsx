@@ -13,7 +13,7 @@ const PHONE = '+919876543210';
 async function renderScreen(wait = 30) {
   await render(
     <QueryClientProvider client={new QueryClient()}>
-      <CodeScreen phone={PHONE} resendAfterSeconds={wait} />
+      <CodeScreen phone={PHONE} resendAfterSeconds={wait} challengeId="first" />
     </QueryClientProvider>,
   );
 }
@@ -34,7 +34,7 @@ describe('CodeScreen', () => {
     await type('482 913');
     await act(() => jest.advanceTimersByTimeAsync(10));
     expect(signIn).toHaveBeenCalledTimes(1);
-    expect(signIn).toHaveBeenCalledWith(PHONE, '482913');
+    expect(signIn).toHaveBeenCalledWith(PHONE, '482913', 'first');
   });
 
   it('explains a wrong code and clears it for another try', async () => {
@@ -47,7 +47,12 @@ describe('CodeScreen', () => {
   });
 
   it('allows a new code only after the wait', async () => {
-    requestCode.mockResolvedValue({ resendAfterSeconds: 30, expiresInSeconds: 300 });
+    requestCode.mockResolvedValue({
+      resendAfterSeconds: 30,
+      expiresInSeconds: 300,
+      challengeId: 'second',
+    });
+    signIn.mockResolvedValue();
     await renderScreen(30);
     await fireEvent.press(screen.getByLabelText('Send a new code in 30s'));
     expect(requestCode).not.toHaveBeenCalled();
@@ -56,5 +61,8 @@ describe('CodeScreen', () => {
     await act(() => jest.advanceTimersByTimeAsync(10));
     expect(requestCode).toHaveBeenCalledWith(PHONE);
     expect(screen.getByLabelText('Send a new code in 30s')).toBeTruthy();
+    await type('482913');
+    await act(() => jest.advanceTimersByTimeAsync(10));
+    expect(signIn).toHaveBeenCalledWith(PHONE, '482913', 'second');
   });
 });

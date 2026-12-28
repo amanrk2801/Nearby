@@ -45,9 +45,18 @@ export class LocationService {
       await forget();
       await this.refuse(userId, 'too_many_cells', 'You have been in too many places today');
     }
-    if (last && (last.cell.lat !== cell.lat || last.cell.lng !== cell.lng)) {
-      await this.scans.moved(userId, cells, isNew);
-    }
+    // Compared with the last cell of the day, also after switching off and on again.
+    if (await this.scans.leftAt(userId, cell)) await this.scans.moved(userId, cells, isNew);
+  }
+
+  /** When the person was last in another cell today, or null. */
+  leftAt(userId: string, cell: Position): Promise<Date | null> {
+    return this.scans.leftAt(userId, cell);
+  }
+
+  /** The cell was saved: from now on the next one is a move. */
+  accepted(userId: string, cell: Position): Promise<void> {
+    return this.scans.remember(userId, cell);
   }
 
   private async refuse(userId: string, kind: RiskKind, message: string): Promise<never> {

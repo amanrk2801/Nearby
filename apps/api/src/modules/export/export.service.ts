@@ -11,9 +11,10 @@ const iso = (text: string) => new Date(text).toISOString();
 const isoOrNull = (text: string | null) => (text === null ? null : iso(text));
 
 /**
- * A copy of what we hold about one person. Leaves out what others wrote, who swiped on them, who
- * reported them, and automatic risk signals, which would teach people how to avoid them. Whether
- * that last choice is right is a question for the lawyer (L2).
+ * A copy of what we hold about one person. Leaves out what others wrote, who swiped on them, that
+ * somebody reported them, and automatic risk signals, which would teach people how to avoid them.
+ * People they are no longer matched with have no name here. Whether these choices are right is a
+ * question for the lawyer (L2).
  */
 @Injectable()
 export class ExportService {
@@ -33,7 +34,9 @@ export class ExportService {
       birth_date: string | null;
       status: string;
       at: string;
-    }>(sql`SELECT phone_e164 AS phone, birth_date::text AS birth_date, status, created_at::text AS at
+      refused: string | null;
+    }>(sql`SELECT phone_e164 AS phone, birth_date::text AS birth_date, status, created_at::text AS at,
+             age_refused_at::text AS refused
            FROM users WHERE id = ${me}`);
     if (!account) throw new Error('Account not found');
     const [profile] = await all<NonNullable<Export['profile']>>(sql`
@@ -55,15 +58,22 @@ export class ExportService {
     const interests = await all<{ label: string }>(sql`
       SELECT label FROM user_interests u JOIN interests i ON i.id = u.interest_id
       WHERE u.user_id = ${me} ORDER BY label`);
-    const photos = await all<{ key: string; status: string; ready: boolean; at: string }>(sql`
-      SELECT storage_key AS key, status, processed_at IS NOT NULL AS ready, created_at::text AS at
+    const photos = await all<{
+      key: string;
+      status: string;
+      reason: string | null;
+      ready: boolean;
+      at: string;
+    }>(sql`
+      SELECT storage_key AS key, status, rejection_reason AS reason, processed_at IS NOT NULL AS ready, created_at::text AS at
       FROM user_photos WHERE user_id = ${me} ORDER BY position`);
     const matches = await all<{ who: string | null; at: string; end: string | null }>(sql`
-      SELECT p.display_name AS who, m.created_at::text AS at, m.ended_at::text AS end
+      SELECT CASE WHEN m.ended_at IS NULL THEN p.display_name END AS who,
+             m.created_at::text AS at, m.ended_at::text AS end
       FROM matches m LEFT JOIN user_profiles p ON p.user_id = ${other}
       WHERE m.user_a = ${me} OR m.user_b = ${me} ORDER BY m.created_at`);
     const messages = await all<{ who: string | null; body: string; at: string }>(sql`
-      SELECT p.display_name AS who, t.body, t.created_at::text AS at
+      SELECT CASE WHEN m.ended_at IS NULL THEN p.display_name END AS who, t.body, t.created_at::text AS at
       FROM messages t JOIN conversations c ON c.id = t.conversation_id
       JOIN matches m ON m.id = c.match_id
       LEFT JOIN user_profiles p ON p.user_id = ${other}
@@ -73,15 +83,15 @@ export class ExportService {
              count(*) FILTER (WHERE direction = 'pass')::int AS passes
       FROM swipes WHERE swiper_id = ${me}`);
     const blocked = await all<{ who: string | null; at: string }>(sql`
-      SELECT p.display_name AS who, b.created_at::text AS at FROM blocks b
-      LEFT JOIN user_profiles p ON p.user_id = b.blocked_id
+      SELECT b.blocked_name AS who, b.created_at::text AS at FROM blocks b
       WHERE b.blocker_id = ${me} ORDER BY b.created_at`);
     const reports = await all<{
       reason: string;
       details: string | null;
       status: string;
       at: string;
-    }>(sql`SELECT reason, details, status, created_at::text AS at FROM reports
+    }>(sql`SELECT reason, details,
+             CASE WHEN status IN ('open', 'in_review') THEN 'open' ELSE 'closed' END AS status, created_at::text AS at FROM reports
            WHERE reporter_id = ${me} ORDER BY created_at`);
     const devices = await all<{ name: string | null; at: string; used: string }>(sql`
       SELECT device_label AS name, created_at::text AS at, last_used_at::text AS used
@@ -93,6 +103,14 @@ export class ExportService {
       SELECT action, created_at::text AS at FROM moderation_actions
       WHERE subject_id = ${me} AND action IN ('warn', 'suspend', 'unsuspend', 'ban')
       ORDER BY created_at`);
+    const notifications = await all<{ type: string; at: string }>(sql`
+      SELECT type, created_at::text AS at FROM notifications WHERE user_id = ${me}
+      ORDER BY created_at`);
+    const pushDevices = await all<{ platform: string; at: string }>(sql`
+      SELECT platform, updated_at::text AS at FROM push_tokens WHERE user_id = ${me}`);
+    const deletions = await all<{ at: string; end: string | null }>(sql`
+      SELECT requested_at::text AS at, cancelled_at::text AS end FROM deletion_requests
+      WHERE user_id = ${me} ORDER BY requested_at`);
     const [nearby] = await all<{ lat: number; lng: number; at: string; end: string }>(sql`
       SELECT ST_Y(cell_center::geometry) AS lat, ST_X(cell_center::geometry) AS lng,
              started_at::text AS at, expires_at::text AS end
@@ -105,6 +123,7 @@ export class ExportService {
         birthDate: account.birth_date,
         status: account.status,
         createdAt: iso(account.at),
+        refusedForAgeAt: isoOrNull(account.refused),
       },
       agreements: agreements.map((a) => ({
         purpose: a.purpose,
@@ -121,6 +140,7 @@ export class ExportService {
             ? await this.storage.viewLink('photos', photoKeys(photo.key).large)
             : null,
           state: photo.status,
+          rejectedBecause: photo.reason,
           addedAt: iso(photo.at),
         })),
       ),
@@ -137,6 +157,9 @@ export class ExportService {
         signedInAt: iso(d.at),
         lastUsedAt: iso(d.used),
       })),
+      notifications: notifications.map((n) => ({ type: n.type, at: iso(n.at) })),
+      pushDevices: pushDevices.map((d) => ({ platform: d.platform, at: iso(d.at) })),
+      deletionRequests: deletions.map((d) => ({ at: iso(d.at), cancelledAt: isoOrNull(d.end) })),
       photoChecks: checks.map((check) => ({ status: check.status, at: iso(check.at) })),
       decisionsByOurTeam: decisions.map((d) => ({ action: d.action, at: iso(d.at) })),
       nearby: nearby

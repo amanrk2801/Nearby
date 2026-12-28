@@ -9,6 +9,7 @@ import {
   type ReportDetail,
   type ReportReason,
   type ReportSummary,
+  REPORTS_SHOWN,
   todayInIndia,
   type UserStatus,
 } from '@nearby/contracts';
@@ -24,7 +25,7 @@ import { NotificationsService } from '../notifications/notifications.service.js'
 import { type Evidence, URGENT_REASONS } from '../safety/reports.service.js';
 import { AccountConsequences } from './account-consequences.js';
 
-const SHOWN = 100;
+const SHOWN = REPORTS_SHOWN;
 const urgent = sql.raw(URGENT_REASONS.map((reason) => `'${reason}'`).join(', '));
 const iso = (text: string) => new Date(text).toISOString();
 const isoOrNull = (text: string | null) => (text === null ? null : iso(text));
@@ -57,12 +58,16 @@ export class ModerationService {
 
   /**
    * Reports waiting for a decision. Those without a confirmed deadline come first, because nobody
-   * knows yet how long they may wait, and among them the urgent ones.
+   * knows yet how long they may wait, and among them the urgent ones. Somebody who sends very many
+   * comes last, so that they cannot bury the rest.
    */
-  async queue(): Promise<{ items: ReportSummary[]; waiting: number }> {
+  async queue(skip = 0): Promise<{ items: ReportSummary[]; waiting: number }> {
     const open = sql`r.status IN ('open', 'in_review')`;
     const rows = await this.reports(
-      sql`${open} ORDER BY r.due_at NULLS FIRST, urgent DESC, r.created_at LIMIT ${SHOWN}`,
+      sql`${open}
+        ORDER BY coalesce((r.evidence->>'frequentReporter')::boolean, false),
+                 r.due_at NULLS FIRST, urgent DESC, r.created_at, r.id
+        LIMIT ${SHOWN} OFFSET ${skip}`,
     );
     const { rows: all } = await this.db.execute<{ n: number }>(sql`
       SELECT count(*)::int AS n FROM reports r WHERE ${open}`);
@@ -112,10 +117,12 @@ export class ModerationService {
         );
       }
       await this.record(tx, staff, decided.reported_id, action, note, reportId);
-      await this.consequences.apply(tx, decided.reported_id, action);
-      return decided;
+      return {
+        ...decided,
+        accounts: await this.consequences.apply(tx, decided.reported_id, action),
+      };
     });
-    await this.consequences.follow(report.reported_id, action);
+    for (const id of report.accounts) await this.consequences.follow(id, action);
     await this.notifications.add(report.reporter_id, 'report_handled');
   }
 
@@ -129,14 +136,14 @@ export class ModerationService {
 
   async act(staff: Staff, userId: string, { action, note }: AccountAction): Promise<void> {
     requireRole(staff, action);
-    await this.db.transaction(async (tx) => {
+    const accounts = await this.db.transaction(async (tx) => {
       const { rows } = await tx.execute(sql`
         SELECT 1 FROM users WHERE id = ${userId} AND status <> 'deleted' FOR UPDATE`);
       if (rows.length === 0) throw noAccount();
       await this.record(tx, staff, userId, action, note, null);
-      await this.consequences.apply(tx, userId, action);
+      return this.consequences.apply(tx, userId, action);
     });
-    await this.consequences.follow(userId, action);
+    for (const id of accounts) await this.consequences.follow(id, action);
   }
 
   async photos(): Promise<PhotoQueue> {
@@ -227,8 +234,8 @@ export class ModerationService {
                  u.birth_date::text AS birth_date, p.bio, p.verified_at IS NOT NULL AS verified,
                  u.created_at::text AS created_at
           FROM users u LEFT JOIN user_profiles p ON p.user_id = u.id WHERE u.id = ${userId}`),
-        this.db.execute<{ key: string }>(sql`
-          SELECT storage_key AS key FROM user_photos
+        this.db.execute<{ id: string; key: string; status: string }>(sql`
+          SELECT id, storage_key AS key, status FROM user_photos
           WHERE user_id = ${userId} AND processed_at IS NOT NULL ORDER BY position`),
         this.db.execute<{ action: string; note: string; by: string | null; at: string }>(sql`
           SELECT a.action, a.reason AS note, s.email AS by, a.created_at::text AS at
@@ -251,7 +258,11 @@ export class ModerationService {
       verified: user.verified,
       joinedAt: iso(user.created_at),
       photos: await Promise.all(
-        photos.map(({ key }) => this.storage.viewLink('photos', photoKeys(key).large)),
+        photos.map(async ({ id, key, status }) => ({
+          id,
+          url: await this.storage.viewLink('photos', photoKeys(key).large),
+          approved: status === 'approved',
+        })),
       ),
       history: history.map((item) => ({ ...item, at: iso(item.at) })),
       signals: signals.map((s) => ({ kind: s.kind, count: s.count, lastAt: iso(s.last_at) })),

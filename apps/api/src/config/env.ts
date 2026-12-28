@@ -64,6 +64,19 @@ export const envSchema = z
       path: ['OTP_SENDER'],
       message: 'the development sender cannot be used in production',
     });
+    const unsafe = (key: keyof typeof env, message: string) => {
+      ctx.addIssue({ code: 'custom', path: [key], message });
+    };
+    if (env.TRUST_PROXY_HOPS === 0) {
+      unsafe('TRUST_PROXY_HOPS', 'must count the load balancer, or everyone shares one address');
+    }
+    if (!env.REDIS_URL.startsWith('rediss:')) unsafe('REDIS_URL', 'must use TLS (rediss://)');
+    if (!/[?&]sslmode=(require|verify-ca|verify-full)\b/.test(env.DATABASE_URL)) {
+      unsafe('DATABASE_URL', 'must use TLS (sslmode=verify-full)');
+    }
+    for (const key of ['STAFF_OIDC_ISSUER', 'STAFF_OIDC_JWKS_URL'] as const) {
+      if (env[key]?.startsWith('http:')) unsafe(key, 'must use https');
+    }
     if (env.SELFIE_VERIFIER === 'development') {
       ctx.addIssue({
         code: 'custom',

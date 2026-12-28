@@ -16,7 +16,11 @@ export const otpRequestedSchema = z.object({
   expiresInSeconds: z.number().int(),
 });
 
+/** The challenge ID goes back with the code. Without it, nobody can use or spoil that code. */
+export const signInCodeSchema = otpRequestedSchema.extend({ challengeId: z.uuid() });
+
 export const otpVerifySchema = z.object({
+  challengeId: z.uuid(),
   phone: phoneSchema,
   code: otpCodeSchema,
   /** Shown to the user in their list of signed-in devices. */

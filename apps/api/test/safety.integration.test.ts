@@ -16,13 +16,11 @@ import { snapToCell } from '@nearby/geo';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RESPONSE_POLICY } from '../src/config/policies.js';
-import { Housekeeping } from '../src/maintenance/housekeeping.js';
 import { OtpSender } from '../src/modules/auth/otp-sender.js';
 import { MessageChecks } from '../src/modules/chat/message-checks.js';
 import { ServedDeck } from '../src/modules/discovery/served-deck.js';
 import { ScanDetector } from '../src/modules/location/scan-detector.js';
 import { DB, type Database } from '../src/database/database.module.js';
-import { PushQueue } from '../src/modules/notifications/push-queue.js';
 import { RealtimePublisher } from '../src/modules/realtime/realtime.publisher.js';
 import { codeOf, type Member, startTestApi, type TestApi } from './helpers.js';
 
@@ -209,11 +207,7 @@ describe('an urgent report', () => {
   it('is announced every minute once it is late', async () => {
     await report(asha, ravi, 'underage');
     await api.db.query(`UPDATE reports SET due_at = now() - interval '1 minute'`);
-    const housekeeping = new Housekeeping(
-      api.app.get<Database>(DB),
-      api.app.get(RealtimePublisher),
-      api.app.get(PushQueue),
-    );
+    const housekeeping = api.housekeeping();
     const error = vi
       .spyOn((housekeeping as unknown as { logger: { error: () => void } }).logger, 'error')
       .mockImplementation(() => undefined);
@@ -226,6 +220,28 @@ describe('an urgent report', () => {
     expect(await statusOf(ravi)).toBe('active');
     await report(asha, ravi, 'underage');
     expect(await statusOf(ravi)).toBe('active');
+  });
+
+  it('cannot be used by people who are hidden themselves, or whose last one was dismissed', async () => {
+    const meera = await api.member({ name: 'Meera' });
+    await report(asha, ravi, 'underage');
+    await report(ravi, asha, 'underage');
+    expect(await statusOf(asha)).toBe('active');
+    await decide(await report(meera, await api.member(), 'underage'), 'dismiss').expect(204);
+    await report(meera, await api.member(), 'underage');
+    const { rows } = await api.db.query('SELECT id FROM users WHERE review_hold_at IS NOT NULL');
+    expect(rows).toEqual([{ id: ravi.id }]);
+  });
+
+  it('counts once while it waits, and very many go to the end of the queue', async () => {
+    const id = await report(asha, ravi, 'underage');
+    expect(await report(asha, ravi, 'underage')).toBe(id);
+    expect((await queue()).waiting).toBe(1);
+    await api.db.query(`UPDATE reports SET evidence = evidence || '{"frequentReporter": true}'`);
+    const calm = await report(await api.member(), ravi);
+    expect((await queue()).items.map((item) => item.id)).toEqual([calm, id]);
+    const second = await api.call('get', '/admin/reports?skip=1', moderator);
+    expect(reportQueueSchema.parse(second.body).items.map((item) => item.id)).toEqual([id]);
   });
 
   it('keeps the person hidden while another urgent report waits', async () => {
@@ -285,6 +301,16 @@ describe('decisions', () => {
 });
 
 describe('photo checks', () => {
+  it('can take down a photo that was approved', async () => {
+    const res = await api.call('get', `/admin/accounts/${ravi.id}`, moderator);
+    const [photo] = adminAccountSchema.parse(res.body).photos;
+    expect(photo?.approved).toBe(true);
+    const path = `/admin/photos/${photo?.id}/decision`;
+    await api.call('post', path, moderator, { decision: 'reject' }).expect(204);
+    // One photo is too few, so the account is no longer complete.
+    expect(await statusOf(ravi)).toBe('onboarding');
+  });
+
   it('show copies on other accounts, and one decision per photo', async () => {
     await api.db.query('UPDATE user_photos SET fingerprint = 12345 WHERE user_id = $1', [asha.id]);
     // Two bits different.
@@ -447,6 +473,7 @@ describe('a copy of my data', () => {
     expect(data.messagesSent).toMatchObject([{ to: 'Ravi', text: 'mine' }]);
     expect(data.photos).toHaveLength(2);
     expect(data.interests).toHaveLength(3);
+    expect(data).toMatchObject({ pushDevices: [], deletionRequests: [] });
     // Nobody learns from this that they were reported, or what the other wrote.
     expect(res.text).not.toContain('theirs');
     expect(res.text).not.toContain('Details');
