@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { CONSENT_NOTICE } from '../modules/users/consent-notice.js';
+import { DRAFT_POLICIES } from './policies.js';
 
 const LOCAL_PASSWORD = 'local-dev-only';
 
@@ -25,6 +26,8 @@ export const envSchema = z
     OTP_MAX_PER_DAY: z.coerce.number().int().min(1).default(1_000),
     /** After someone gives an age under 18, how long before another birth date is accepted. */
     AGE_RETRY_DAYS: z.coerce.number().int().min(1).default(30),
+    /** How long someone can change their mind after deleting their account. */
+    DELETION_GRACE_DAYS: z.coerce.number().int().min(0).max(30).default(7),
     S3_REGION: z.string().min(1),
     /** Private uploads waiting to be processed. Nobody can view these, not even their owner. */
     S3_INCOMING_BUCKET: z.string().min(1),
@@ -44,11 +47,13 @@ export const envSchema = z
       path: ['OTP_SENDER'],
       message: 'the development sender cannot be used in production',
     });
-    if (CONSENT_NOTICE.version.endsWith('-draft')) {
+    const texts = { 'consent notice': CONSENT_NOTICE.version, ...DRAFT_POLICIES };
+    for (const [name, version] of Object.entries(texts)) {
+      if (!version.endsWith('-draft')) continue;
       ctx.addIssue({
         code: 'custom',
         path: ['NODE_ENV'],
-        message: 'the consent notice is a draft and needs legal review before production',
+        message: `the ${name} text is a draft and needs legal review before production`,
       });
     }
     for (const key of [

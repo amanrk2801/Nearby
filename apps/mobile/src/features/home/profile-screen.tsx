@@ -4,8 +4,9 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { Row } from '@/components/row';
 import { Screen } from '@/components/screen';
-import { useMyProfile, useSignOut } from '@/features/account/api';
+import { useMyInterests, useMyProfile, useSignOut } from '@/features/account/api';
 import { GENDERS } from '@/features/account/genders';
 import { PhotoGrid } from '@/features/photos/photo-grid';
 import { request } from '@/services/api';
@@ -16,6 +17,7 @@ export function ProfileScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { data: profile, error: profileError } = useMyProfile();
+  const { data: interests } = useMyInterests();
   const sessions = useQuery({
     queryKey: ['sessions'],
     queryFn: ({ signal }) => request('/v1/auth/sessions', { response: authSessionsSchema, signal }),
@@ -44,10 +46,41 @@ export function ProfileScreen() {
             </AppText>
           )}
           {profile.bio && <AppText>{profile.bio}</AppText>}
+          {interests && (
+            <AppText color="textMuted">
+              {interests.items.map((interest) => interest.label).join(' · ')}
+            </AppText>
+          )}
         </View>
       )}
       <PhotoGrid />
       {profileError && <AppText color="negative">{profileError.message}</AppText>}
+      <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <Row
+          label="Edit profile"
+          onPress={() => {
+            router.push('/edit-profile');
+          }}
+        />
+        <Row
+          label="Interests"
+          onPress={() => {
+            router.push('/edit-interests');
+          }}
+        />
+        <Row
+          label="Who you want to meet"
+          onPress={() => {
+            router.push('/edit-preferences');
+          }}
+        />
+        <Row
+          label="Privacy"
+          onPress={() => {
+            router.push('/privacy');
+          }}
+        />
+      </View>
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         <AppText variant="strong">Signed-in devices</AppText>
         {sessions.isPending && <AppText color="textMuted">Loading…</AppText>}
@@ -75,17 +108,17 @@ export function ProfileScreen() {
       )}
       <Button
         kind="quiet"
-        label="Privacy"
-        onPress={() => {
-          router.push('/privacy');
-        }}
-      />
-      <Button
-        kind="quiet"
         label="Sign out"
         busy={signOut.isPending}
         onPress={() => {
           signOut.mutate();
+        }}
+      />
+      <Button
+        kind="quiet"
+        label="Delete account"
+        onPress={() => {
+          router.push('/delete-account');
         }}
       />
       {__DEV__ && (

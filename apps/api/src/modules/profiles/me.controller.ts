@@ -9,15 +9,18 @@ import {
   profileInputSchema,
 } from '@nearby/contracts';
 import type { z } from 'zod';
-import { AppError } from '../../common/http/app-error.js';
 import { ApiContract } from '../../common/http/contract.js';
-import { type Auth, CurrentAuth } from '../auth/auth.guard.js';
+import { type Auth, CurrentAuth, requireGoodStanding } from '../auth/auth.guard.js';
+import { DeletionService } from '../deletion/deletion.service.js';
 import { ProfilesService } from './profiles.service.js';
 
 @ApiTags('me')
 @Controller('me')
 export class MeController {
-  constructor(private readonly profiles: ProfilesService) {}
+  constructor(
+    private readonly profiles: ProfilesService,
+    private readonly deletion: DeletionService,
+  ) {}
 
   @Get()
   @ApiContract({
@@ -26,10 +29,15 @@ export class MeController {
     response: meSchema,
   })
   async get(@CurrentAuth() auth: Auth): Promise<Me> {
+    const [onboarding, deletionAt] = await Promise.all([
+      this.profiles.onboarding(auth.userId),
+      this.deletion.scheduledFor(auth.userId),
+    ]);
     return {
       id: auth.userId,
       status: auth.status,
-      onboarding: await this.profiles.onboarding(auth.userId),
+      onboarding,
+      deletionAt: deletionAt?.toISOString() ?? null,
     };
   }
 
@@ -62,9 +70,7 @@ export class MeController {
     response: myProfileSchema,
   })
   save(@CurrentAuth() auth: Auth, @Body() body: ProfileInput) {
-    if (auth.status === 'suspended') {
-      throw new AppError('FORBIDDEN', 'Your account is suspended, so your profile is locked');
-    }
+    requireGoodStanding(auth);
     return this.profiles.save(auth.userId, body);
   }
 }

@@ -56,6 +56,10 @@ export default function RootLayout() {
         <Stack.Protected guard={status === 'signed-in'}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="privacy" options={{ headerShown: true }} />
+          <Stack.Screen name="edit-profile" options={{ headerShown: true }} />
+          <Stack.Screen name="edit-interests" options={{ headerShown: true }} />
+          <Stack.Screen name="edit-preferences" options={{ headerShown: true }} />
+          <Stack.Screen name="delete-account" options={{ headerShown: true }} />
         </Stack.Protected>
         <Stack.Protected guard={__DEV__}>
           <Stack.Screen name="status" options={{ headerShown: true }} />

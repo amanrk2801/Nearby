@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   ageOn,
+  INTERESTS_MIN,
   type MyProfile,
   type OnboardingStep,
   PHOTOS_MIN,
@@ -10,8 +11,9 @@ import {
 import { eq, sql } from 'drizzle-orm';
 import { AppError } from '../../common/http/app-error.js';
 import { DB, type Database } from '../../database/database.module.js';
-import { userProfiles } from '../../database/schema/index.js';
+import { userInterests, userPreferences, userProfiles } from '../../database/schema/index.js';
 import { PhotosService } from '../media/photos.service.js';
+import { AccountStatusService } from '../users/account-status.service.js';
 import { ConsentsService } from '../users/consents.service.js';
 import { UsersService } from '../users/users.service.js';
 
@@ -22,21 +24,26 @@ export class ProfilesService {
     private readonly users: UsersService,
     private readonly consents: ConsentsService,
     private readonly photos: PhotosService,
+    private readonly status: AccountStatusService,
   ) {}
 
   /** The steps still to do. The app shows the first one. */
   async onboarding(userId: string): Promise<OnboardingStep[]> {
-    const [consent, birthDate, profiles, photos] = await Promise.all([
+    const [consent, birthDate, profiles, photos, interests, preferences] = await Promise.all([
       this.consents.has(userId, 'core_service'),
       this.users.birthDate(userId),
       this.db.$count(userProfiles, eq(userProfiles.userId, userId)),
       this.photos.countUsable(userId),
+      this.db.$count(userInterests, eq(userInterests.userId, userId)),
+      this.db.$count(userPreferences, eq(userPreferences.userId, userId)),
     ]);
     const steps: OnboardingStep[] = [];
     if (!consent) steps.push('consent');
     if (birthDate === null) steps.push('birth_date');
     if (profiles === 0) steps.push('profile');
     if (photos < PHOTOS_MIN) steps.push('photos');
+    if (interests < INTERESTS_MIN) steps.push('interests');
+    if (preferences === 0) steps.push('preferences');
     return steps;
   }
 
@@ -67,6 +74,7 @@ export class ProfilesService {
         target: userProfiles.userId,
         set: { ...input, updatedAt: sql`now()` },
       });
+    await this.status.refresh(userId);
     return this.mine(userId);
   }
 }

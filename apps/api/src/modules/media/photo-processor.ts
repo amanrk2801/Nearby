@@ -5,6 +5,7 @@ import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { DB, type Database } from '../../database/database.module.js';
 import { photoErasures, userPhotos } from '../../database/schema/index.js';
 import { StorageService } from '../../storage/storage.service.js';
+import { AccountStatusService } from '../users/account-status.service.js';
 import { incomingKey, photoKeys } from './photo-keys.js';
 import { PhotoQueue } from './photo-queue.js';
 import { processImage } from './process-image.js';
@@ -20,6 +21,7 @@ export class PhotoProcessor {
     @Inject(DB) private readonly db: Database,
     private readonly storage: StorageService,
     private readonly queue: PhotoQueue,
+    private readonly status: AccountStatusService,
   ) {}
 
   async process(photoId: string): Promise<void> {
@@ -59,10 +61,12 @@ export class PhotoProcessor {
         ),
       );
     // Photos that fail for a whole day will not succeed.
-    await this.db
+    const failed = await this.db
       .update(userPhotos)
       .set({ status: 'rejected', rejectionReason: 'unreadable' })
-      .where(and(this.unprocessed(), lt(userPhotos.uploadedAt, sql`now() - interval '1 day'`)));
+      .where(and(this.unprocessed(), lt(userPhotos.uploadedAt, sql`now() - interval '1 day'`)))
+      .returning({ userId: userPhotos.userId });
+    for (const { userId } of failed) await this.status.refresh(userId);
 
     const late = await this.db
       .select({ id: userPhotos.id })
@@ -95,10 +99,12 @@ export class PhotoProcessor {
   }
 
   private async reject(photoId: string, reason: PhotoRejection): Promise<void> {
-    await this.db
+    const [photo] = await this.db
       .update(userPhotos)
       .set({ status: 'rejected', rejectionReason: reason })
-      .where(this.unprocessed(photoId));
+      .where(this.unprocessed(photoId))
+      .returning({ userId: userPhotos.userId });
+    if (photo) await this.status.refresh(photo.userId);
     this.logger.log({ photoId, reason }, 'Photo rejected');
   }
 

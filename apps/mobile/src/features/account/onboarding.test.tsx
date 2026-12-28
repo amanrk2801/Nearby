@@ -20,10 +20,13 @@ jest.mock('react-native/Libraries/Components/Switch/Switch', () => ({
 const request = jest.mocked(api.request);
 
 let onboarding: Me['onboarding'];
+let account: Partial<Me> = {};
 /** Answers GET /v1/me from `onboarding`, and other calls with `answer`. */
 const answerWith = (answer: () => Promise<unknown>) => {
   request.mockImplementation((path) =>
-    path === '/v1/me' ? Promise.resolve({ id: 'x', status: 'onboarding', onboarding }) : answer(),
+    path === '/v1/me'
+      ? Promise.resolve({ id: 'x', status: 'onboarding', onboarding, deletionAt: null, ...account })
+      : answer(),
   );
 };
 const show = () =>
@@ -45,7 +48,10 @@ const show = () =>
   );
 const sent = (path: string) => request.mock.calls.find(([p]) => p === path)?.[1];
 
-beforeEach(() => jest.resetAllMocks());
+beforeEach(() => {
+  jest.resetAllMocks();
+  account = {};
+});
 
 it('shows the app only when nothing is left to do', async () => {
   onboarding = [];
@@ -111,6 +117,71 @@ it('checks the profile before sending it, and sends blank text as nothing', asyn
   expect(sent('/v1/me/profile')).toMatchObject({
     body: { displayName: 'Asha', gender: 'woman', bio: null, occupation: null },
   });
+});
+
+it('asks for three to ten interests', async () => {
+  onboarding = ['interests'];
+  const items = Array.from({ length: 11 }, (_, i) => ({ id: i + 1, label: `Hobby ${i + 1}` }));
+  request.mockImplementation((path) =>
+    Promise.resolve(
+      path === '/v1/me'
+        ? { id: 'x', status: 'onboarding', onboarding, deletionAt: null }
+        : { items: path === '/v1/interests' ? items : [] },
+    ),
+  );
+  await show();
+  await screen.findByLabelText('Hobby 1');
+  expect(screen.getByLabelText('Choose 3 more')).toBeDisabled();
+  for (let i = 1; i <= 10; i++) await fireEvent.press(screen.getByLabelText(`Hobby ${i}`));
+  expect(screen.getByLabelText('Hobby 11')).toBeDisabled();
+  await fireEvent.press(screen.getByLabelText('Hobby 2'));
+  await fireEvent.press(screen.getByLabelText('Save interests'));
+  expect(sent('/v1/me/interests')).toBeDefined();
+  expect(request).toHaveBeenCalledWith(
+    '/v1/me/interests',
+    expect.objectContaining({ body: { ids: [1, 3, 4, 5, 6, 7, 8, 9, 10] } }),
+  );
+});
+
+it('checks who someone wants to meet before sending it', async () => {
+  onboarding = ['preferences'];
+  answerWith(() => Promise.resolve());
+  await show();
+  await fireEvent.changeText(await screen.findByLabelText('Youngest age'), '30');
+  await fireEvent.changeText(screen.getByLabelText('Oldest age'), '25');
+  await fireEvent.press(screen.getByLabelText('Friendship'));
+  await fireEvent.press(screen.getByLabelText('Women'));
+  await fireEvent.press(screen.getByLabelText('Save choices'));
+  expect(await screen.findByText('This must not be lower than the youngest age')).toBeOnTheScreen();
+  expect(sent('/v1/me/preferences')).toBeUndefined();
+  await fireEvent.changeText(screen.getByLabelText('Oldest age'), '35');
+  await fireEvent.press(screen.getByLabelText('Save choices'));
+  expect(sent('/v1/me/preferences')).toMatchObject({
+    body: { intents: ['friendship'], interestedIn: ['woman'], ageMin: 30, ageMax: 35 },
+  });
+});
+
+it('offers to keep an account that is waiting to be deleted', async () => {
+  onboarding = [];
+  account = { deletionAt: '2027-01-05T10:00:00.000Z' };
+  answerWith(() => {
+    account = {};
+    return Promise.resolve();
+  });
+  await show();
+  expect(await screen.findByText(/5 January 2027/)).toBeOnTheScreen();
+  await fireEvent.press(screen.getByLabelText('Keep my account'));
+  expect(await screen.findByText('The app')).toBeOnTheScreen();
+  expect(sent('/v1/me/deletion')).toMatchObject({ method: 'DELETE' });
+});
+
+it('shows a suspended account nothing but the way out', async () => {
+  onboarding = [];
+  account = { status: 'suspended' };
+  answerWith(() => Promise.resolve());
+  await show();
+  expect(await screen.findByText('Your account is suspended')).toBeOnTheScreen();
+  expect(screen.queryByText('The app')).toBeNull();
 });
 
 it.each([

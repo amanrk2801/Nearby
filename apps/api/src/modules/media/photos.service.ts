@@ -7,6 +7,7 @@ import { DB, type Database } from '../../database/database.module.js';
 import { userPhotos, users } from '../../database/schema/index.js';
 import { RateLimiter } from '../../redis/rate-limiter.js';
 import { StorageService } from '../../storage/storage.service.js';
+import { AccountStatusService } from '../users/account-status.service.js';
 import { ConsentsService } from '../users/consents.service.js';
 import { UsersService } from '../users/users.service.js';
 import { PhotoQueue } from './photo-queue.js';
@@ -26,6 +27,7 @@ export class PhotosService {
     private readonly limiter: RateLimiter,
     private readonly consents: ConsentsService,
     private readonly users: UsersService,
+    private readonly status: AccountStatusService,
   ) {}
 
   async list(userId: string): Promise<MyPhoto[]> {
@@ -99,6 +101,7 @@ export class PhotosService {
       .set({ uploadedAt: sql`now()` })
       .where(and(mine, isNull(userPhotos.uploadedAt)));
     await this.queue.process(photoId);
+    await this.status.refresh(userId);
   }
 
   async reorder(userId: string, ids: string[]): Promise<void> {
@@ -126,6 +129,7 @@ export class PhotosService {
       .where(and(eq(userPhotos.id, photoId), eq(userPhotos.userId, userId)))
       .returning({ id: userPhotos.id });
     if (removed.length === 0) throw new AppError('NOT_FOUND', 'Photo not found');
+    await this.status.refresh(userId);
     await this.queue.sweepSoon();
   }
 

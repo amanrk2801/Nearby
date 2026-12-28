@@ -88,7 +88,9 @@ Tracked in `deletion_requests` as three stages, because different rules may appl
 | Stage 2: content | Photos, messages, swipes, interests and notifications erased |
 | Stage 3: personal data | Profile, preferences, tokens, phone and birth date erased; a blank row remains for references |
 
-The database refuses to complete stage 3 before the first two. **What stage 1 keeps is an open legal question**, so its storage is deliberately not designed yet. Backups expire on a schedule, and deletions are replayed after any restore.
+**Built in 2.4.** `AccountEraser` in the worker runs the stages, each saved separately. Asking needs a code sent for this purpose only; the grace period is `DELETION_GRACE_DAYS` (7 by default, a product choice). A test checks every column that refers to an account. What remains is the empty row, the dates of consent and the deletion record. The keyed phone hash also goes, except for a suspended account, so that deleting is not a way around the suspension.
+
+The database refuses to complete stage 3 before the first two. **What stage 1 keeps is an open legal question**, so it currently sets nothing aside. The policy in `apps/api/src/config/policies.ts` is marked as a draft, and production refuses to start with a draft. Backups expire on a schedule, and deletions are replayed after any restore.
 
 ## Baseline
 TLS everywhere, KMS encryption, private subnets for data stores, separate least-privilege database roles, validated input, parameterised SQL, dependency and secret scanning in CI, and an external penetration test before public launch.

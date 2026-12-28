@@ -7,9 +7,8 @@ import {
   photoUploadSchema,
 } from '@nearby/contracts';
 import { z } from 'zod';
-import { AppError } from '../../common/http/app-error.js';
 import { ApiContract } from '../../common/http/contract.js';
-import { type Auth, CurrentAuth } from '../auth/auth.guard.js';
+import { type Auth, CurrentAuth, requireGoodStanding } from '../auth/auth.guard.js';
 import { PhotosService } from './photos.service.js';
 
 const photoParams = z.object({ id: z.uuid() });
@@ -73,14 +72,8 @@ export class PhotosController {
     params: photoParams,
     response: null,
   })
+  // Stays possible while suspended.
   async remove(@CurrentAuth() auth: Auth, @Param() params: PhotoParams) {
     await this.photos.remove(auth.userId, params.id);
-  }
-}
-
-/** Removing a photo stays possible while suspended. */
-function requireGoodStanding(auth: Auth): void {
-  if (auth.status === 'suspended') {
-    throw new AppError('FORBIDDEN', 'Your account is suspended, so your photos are locked');
   }
 }

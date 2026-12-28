@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { userStatusSchema } from './auth.js';
+import { otpCodeSchema, userStatusSchema } from './auth.js';
 
 export const MIN_AGE = 18;
 export const MAX_AGE = 100;
@@ -24,14 +24,24 @@ export const birthDateSchema = z.iso.date('Enter a real date').refine((date) => 
 export const birthDateRequestSchema = z.object({ birthDate: birthDateSchema });
 
 /** What is left before the account is complete, in the order to do it. */
-export const onboardingStepSchema = z.enum(['consent', 'birth_date', 'profile', 'photos']);
+export const onboardingStepSchema = z.enum([
+  'consent',
+  'birth_date',
+  'profile',
+  'photos',
+  'interests',
+  'preferences',
+]);
 export type OnboardingStep = z.infer<typeof onboardingStepSchema>;
 
 /** The signed-in user's own account. */
 export const meSchema = z.object({
   id: z.uuid(),
   status: userStatusSchema,
+  /** Empty while the account is still `onboarding` means our team has to check the photos. */
   onboarding: z.array(onboardingStepSchema),
+  /** When the account will be erased, if the user asked for that. It can be cancelled until then. */
+  deletionAt: z.iso.datetime().nullable(),
 });
 export type Me = z.infer<typeof meSchema>;
 
@@ -63,3 +73,7 @@ export const consentsSchema = z.object({
     }),
   ),
 });
+
+/** Deleting an account needs a fresh code, so that an unlocked phone is not enough. */
+export const deletionRequestSchema = z.object({ code: otpCodeSchema });
+export const deletionSchema = z.object({ deletionAt: z.iso.datetime() });

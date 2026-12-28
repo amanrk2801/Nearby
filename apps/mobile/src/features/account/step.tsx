@@ -1,18 +1,14 @@
 import { onboardingStepSchema, type OnboardingStep } from '@nearby/contracts';
-import type { ReactNode } from 'react';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import type { PageProps } from '@/components/page';
 import { Screen } from '@/components/screen';
 import { useSignOut } from './api';
 
 const STEPS = onboardingStepSchema.options;
 
-interface Props {
+interface Props extends PageProps {
   step: OnboardingStep;
-  title: string;
-  error?: Error | null;
-  action?: ReactNode;
-  children: ReactNode;
 }
 
 /** Layout of an onboarding step. Signing out is always possible, for example on a wrong number. */

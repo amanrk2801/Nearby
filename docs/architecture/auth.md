@@ -61,7 +61,6 @@ The provider sits behind an `OtpSender` interface. Compare MSG91 and at least on
 | SMS provider and spend alarm | Any tester outside the team |
 | Play Integrity and App Attest | Public launch |
 | Selfie check for recycled numbers; alerts for sign-ins on new devices | Beta |
-| Deleting expired sessions | Beta |
 
 Known limit: anyone can use up a number's daily codes by requesting them, which blocks that person's new sign-ins for up to a day. Existing sessions are unaffected. Attestation reduces this.
 
@@ -79,15 +78,16 @@ stateDiagram-v2
 ```
 
 ## Onboarding
-`GET /v1/me` lists the steps still to do, and the app shows the first one. The API enforces the same order, so skipping a screen gains nothing. Later milestones add photos and preferences; an account becomes `active` only when all of them are done.
+`GET /v1/me` lists the steps still to do, and the app shows the first one. The API enforces the same order, so skipping a screen gains nothing. An account becomes `active`, and so visible to others, when all steps are done **and** staff have approved at least one photo. It goes back to `onboarding` when that stops being true, for example when consent is withdrawn or photos are removed. `AccountStatusService` is the only place that decides this, and it ends a running Nearby session at the same time.
 
 1. **Consent.** The API serves the notice, and each consent stores the version that was shown. Withdrawing marks the record and brings the step back. Production refuses to start while the notice is a draft.
 2. **Date of birth.** Set once, after the app shows the resulting age for confirmation. Correcting a mistake needs support.
 3. **Profile.** Names take letters of any script, but no digits or symbols, which keeps phone numbers and links out.
+4. **Photos,** two to six.
+5. **Interests,** three to ten from a fixed catalogue.
+6. **Preferences:** intents, genders and ages, applied in both directions.
 
 **Under 18.** The date is discarded and only the time of refusal is kept. The account then accepts no other date for `AGE_RETRY_DAYS` (30 by default, a product choice and not a legal conclusion). This stops guessing on one account; a second phone number gets around it, which is why selfie age checks follow in Phase 6.
-
-**To do in 3.2:** withdrawing consent must also end a running Nearby session and hide the account.
 
 ## Authorization
 Every request passes the checks in this order, and access is denied by default:

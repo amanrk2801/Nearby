@@ -1,5 +1,15 @@
 import { sql } from 'drizzle-orm';
-import { boolean, pgEnum, pgTable, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { intent } from './discovery.js';
 import { users } from './identity.js';
 
 export const gender = pgEnum('gender', ['woman', 'man', 'nonbinary']);
@@ -45,4 +55,42 @@ export const photoErasures = pgTable('photo_erasures', {
   /** Set when the original upload must be erased too. */
   photoId: uuid('photo_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const interests = pgTable('interests', {
+  id: smallint().primaryKey().generatedAlwaysAsIdentity(),
+  slug: text().notNull().unique(),
+  label: text().notNull(),
+  isActive: boolean('is_active').notNull().default(true),
+});
+
+export const userInterests = pgTable(
+  'user_interests',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    interestId: smallint('interest_id')
+      .notNull()
+      .references(() => interests.id),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.interestId] })],
+);
+
+export const userPreferences = pgTable('user_preferences', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  intents: intent().array().notNull(),
+  interestedIn: gender('interested_in').array().notNull(),
+  ageMin: smallint('age_min').notNull().default(18),
+  ageMax: smallint('age_max').notNull().default(40),
+  visibleToVerifiedOnly: boolean('visible_to_verified_only').notNull().default(false),
+  showOnlineStatus: boolean('show_online_status').notNull().default(true),
+  sendReadReceipts: boolean('send_read_receipts').notNull().default(true),
+  notifyMatches: boolean('notify_matches').notNull().default(true),
+  notifyMessages: boolean('notify_messages').notNull().default(true),
+  notifySessionExpiry: boolean('notify_session_expiry').notNull().default(true),
+  notifyNearby: boolean('notify_nearby').notNull().default(false),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

@@ -9,6 +9,6 @@ import { TokenService } from './token.service.js';
   imports: [UsersModule],
   controllers: [AuthController],
   providers: [OtpService, TokenService, { provide: OtpSender, useClass: DevelopmentOtpSender }],
-  exports: [TokenService],
+  exports: [TokenService, OtpService],
 })
 export class AuthModule {}

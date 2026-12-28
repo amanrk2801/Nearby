@@ -11,13 +11,14 @@ import {
 import { Pool } from 'pg';
 import sharp from 'sharp';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { DB, type Database } from '../src/database/database.module.js';
 import { TokenService } from '../src/modules/auth/token.service.js';
 import { photoKeys } from '../src/modules/media/photo-keys.js';
 import { PhotoProcessor } from '../src/modules/media/photo-processor.js';
 import { PhotoReviewService } from '../src/modules/media/photo-review.service.js';
+import { AccountStatusService } from '../src/modules/users/account-status.service.js';
 import { UsersService } from '../src/modules/users/users.service.js';
 import { startWorker } from '../src/start-worker.js';
 import { StorageService } from '../src/storage/storage.service.js';
@@ -119,6 +120,16 @@ const storageKey = async (id: string) =>
     ])
   ).rows[0]?.key as string;
 
+/** The running worker may be erasing the same files, and a sweep skips what another one holds. */
+const nothingToErase = () =>
+  vi.waitFor(
+    async () => {
+      await processor.sweep();
+      expect((await db.query('SELECT 1 FROM photo_erasures')).rowCount).toBe(0);
+    },
+    { timeout: 5_000, interval: 100 },
+  );
+
 describe('a photo', () => {
   it('is cleaned of GPS and camera data, turned upright, and the original is erased', async () => {
     // Make sure the test photo really has what must be removed.
@@ -219,9 +230,8 @@ describe('managing photos', () => {
     expect(await storage.size('photos', large)).toBeGreaterThan(0);
     await call('delete', `/me/photos/${id}`).expect(204);
     expect(await list()).toEqual([]);
-    await processor.sweep();
+    await nothingToErase();
     expect(await storage.size('photos', large)).toBeNull();
-    expect((await db.query('SELECT 1 FROM photo_erasures')).rowCount).toBe(0);
   });
 
   it('keeps other people away', async () => {
@@ -277,15 +287,14 @@ describe('the worker', () => {
     const run = processor.process(id);
     await db.query('DELETE FROM user_photos');
     await run;
-    await processor.sweep();
+    await nothingToErase();
     expect(await storage.size('incoming', id)).toBeNull();
-    expect((await db.query('SELECT 1 FROM photo_erasures')).rowCount).toBe(0);
   });
 });
 
 describe('review', () => {
   it('decides once, after processing only, and records who did it', async () => {
-    const review = new PhotoReviewService(app.get<Database>(DB));
+    const review = new PhotoReviewService(app.get<Database>(DB), app.get(AccountStatusService));
     const { rows } = await db.query<{ id: string }>(
       `INSERT INTO staff_users (email, role) VALUES ('m@example.test', 'moderator') RETURNING id`,
     );
