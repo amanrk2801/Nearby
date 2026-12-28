@@ -28,7 +28,7 @@ const account = {
   bio: null,
   verified: false,
   joinedAt: AT,
-  photos: [],
+  photos: [{ id: ID, url: 'https://photos.test/3.jpg', approved: true }],
   history: [],
   signals: [{ kind: 'duplicate_photo', count: 1, lastAt: AT }],
 };
@@ -42,7 +42,7 @@ beforeEach(() => {
   location.hash = '';
   const answers: Record<string, () => unknown> = {
     me: () => ({ email: 'staff@nearby.test', role }),
-    reports: () => ({ items: sent.length ? [] : [summary], waiting: sent.length ? 0 : 1 }),
+    'reports?skip=0': () => ({ items: sent.length ? [] : [summary], waiting: sent.length ? 0 : 1 }),
     [`reports/${ID}`]: () => ({
       ...summary,
       details: 'He threatened me',
@@ -130,6 +130,19 @@ it.each([
   const ban = await screen.findByRole<HTMLInputElement>('radio', { name: /^Ban/ });
   expect(ban.disabled).toBe(disabled);
   expect(screen.getByRole('radio', { name: /^End the hold/ })).toBeTruthy();
+});
+
+it('takes down an approved photo, after asking', async () => {
+  const ask = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  await signIn(`#/accounts/${ID}`);
+  const button = await screen.findByRole('button', { name: 'Take down current photo 1' });
+  await user.click(button);
+  expect(sent).toEqual([]);
+  await user.click(button);
+  await waitFor(() => {
+    expect(sent).toEqual([{ path: `photos/${ID}/decision`, body: { decision: 'reject' } }]);
+  });
+  expect(ask).toHaveBeenCalledTimes(2);
 });
 
 it('points out copied photos, and sends the decision', async () => {

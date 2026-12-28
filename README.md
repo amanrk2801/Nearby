@@ -2,7 +2,7 @@
 
 Real-time nearby social discovery for adults: dating, friendship and conversation. Design and decisions are in [docs/](docs/README.md).
 
-**State:** milestones 1.1 to 6.4. You can sign in, complete a profile, switch Nearby Mode on, like people close by, match, chat, get verified, and block or report someone. Staff handle reports and photos in their own web app. Launch work comes next.
+**State:** all milestones that need no outside partner. You can sign in, complete a profile, switch Nearby Mode on, like people close by, match, chat, get verified, and block or report someone. Staff handle reports and photos in their own web app. **It cannot launch yet:** SMS, pushes, selfie checks, hosting, legal texts and an outside penetration test are still missing. See the [launch checklist](docs/operations/launch.md).
 
 ## Set up
 You need Node.js 24, [pnpm](https://pnpm.io/installation) 11 and Docker.
@@ -35,6 +35,7 @@ In a second terminal, run `pnpm mobile` and open the app in an iOS simulator, An
 | `pnpm photos:approve` | Approve all waiting photos. Local development only |
 | `pnpm admin` | Staff app on http://localhost:5180. Needs `pnpm dev` running |
 | `pnpm staff:add <email> <moderator or admin>` | Add a staff account or change its role |
+| `node infrastructure/benchmarks/journey/run.mjs` | [Load test](infrastructure/benchmarks/journey/README.md) |
 | `pnpm format` | Format all files |
 | `pnpm infra:down` | Stop the containers and keep the data |
 

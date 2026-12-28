@@ -16,6 +16,7 @@ export const exportSchema = z.object({
     birthDate: z.iso.date().nullable(),
     status: z.string(),
     createdAt: time,
+    refusedForAgeAt: time.nullable(),
   }),
   agreements: z.array(
     z.object({
@@ -37,7 +38,14 @@ export const exportSchema = z.object({
   interests: z.array(z.string()),
   preferences: z.record(z.string(), z.unknown()).nullable(),
   /** Links work for a few minutes. */
-  photos: z.array(z.object({ url: z.url().nullable(), state: z.string(), addedAt: time })),
+  photos: z.array(
+    z.object({
+      url: z.url().nullable(),
+      state: z.string(),
+      rejectedBecause: z.string().nullable(),
+      addedAt: time,
+    }),
+  ),
   matches: z.array(z.object({ with: z.string().nullable(), at: time, endedAt: time.nullable() })),
   messagesSent: z.array(z.object({ to: z.string().nullable(), text: z.string(), at: time })),
   /** True when only the latest messages fit. */
@@ -48,6 +56,9 @@ export const exportSchema = z.object({
     z.object({ reason: z.string(), details: z.string().nullable(), status: z.string(), at: time }),
   ),
   devices: z.array(z.object({ name: z.string().nullable(), signedInAt: time, lastUsedAt: time })),
+  notifications: z.array(z.object({ type: z.string(), at: time })),
+  pushDevices: z.array(z.object({ platform: z.string(), at: time })),
+  deletionRequests: z.array(z.object({ at: time, cancelledAt: time.nullable() })),
   photoChecks: z.array(z.object({ status: z.string(), at: time })),
   decisionsByOurTeam: z.array(z.object({ action: z.string(), at: time })),
   /** Present only while Nearby Mode is on. No history exists. */

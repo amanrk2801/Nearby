@@ -38,7 +38,13 @@ export class NearbyService {
   async start(userId: string, input: NearbyStart): Promise<NearbySession> {
     await this.consents.require(userId, 'location_discovery');
     const running = await this.live(userId);
-    if (running && !same(running.cellCenter, input.cell)) this.tooSoon(running.cellUpdatedAt);
+    if (running) {
+      if (!same(running.cellCenter, input.cell)) this.tooSoon(running.cellUpdatedAt);
+    } else {
+      // Switching off and on again must not be a way around the wait.
+      const movedAt = await this.location.leftAt(userId, input.cell);
+      if (movedAt) this.tooSoon(movedAt);
+    }
     await this.limiter.consume([
       { key: `nearby:start:${userId}`, max: STARTS_PER_DAY, windowSeconds: 86_400 },
     ]);
@@ -50,12 +56,17 @@ export class NearbyService {
     );
     // cell_updated_at moves only with the cell, so changing a setting does not reset the clock
     // that travel is measured against.
-    const { rows } = await this.db.execute(sql`
+    const rows = await this.db.transaction(async (tx) => {
+      // Waits for a withdrawal, suspension or hold that is being saved, then sees it.
+      await tx.execute(sql`SELECT 1 FROM users WHERE id = ${userId} FOR SHARE`);
+      const saved = await tx.execute(sql`
       INSERT INTO active_sessions (user_id, cell_center, radius_m, intents, expires_at)
       SELECT id, ${`SRID=4326;POINT(${input.cell.lng} ${input.cell.lat})`}::geography,
              ${input.radiusM}, ${`{${input.intents.join(',')}}`}::intent[],
              now() + make_interval(mins => ${input.durationMinutes})
       FROM users WHERE id = ${userId} AND status = 'active'
+        AND EXISTS (SELECT 1 FROM consents c WHERE c.user_id = users.id
+                    AND c.purpose = 'location_discovery' AND c.withdrawn_at IS NULL)
       ON CONFLICT (user_id) DO UPDATE SET
         session_id = uuidv7(), cell_center = excluded.cell_center, radius_m = excluded.radius_m,
         intents = excluded.intents, started_at = now(), expires_at = excluded.expires_at,
@@ -64,6 +75,9 @@ export class NearbyService {
           AND ST_Equals(active_sessions.cell_center::geometry, excluded.cell_center::geometry)
           THEN active_sessions.cell_updated_at ELSE now() END
       RETURNING user_id`);
+      return saved.rows;
+    });
+    await this.location.accepted(userId, input.cell);
     // The account may have been hidden or suspended a moment ago.
     if (rows.length === 0) throw new AppError('FORBIDDEN', 'Your account cannot do this yet');
     const session = await this.live(userId);
@@ -87,6 +101,7 @@ export class NearbyService {
       .where(
         and(eq(activeSessions.userId, userId), eq(activeSessions.sessionId, session.sessionId)),
       );
+    await this.location.accepted(userId, input.cell);
   }
 
   /** Removes the cell from the database at once. */

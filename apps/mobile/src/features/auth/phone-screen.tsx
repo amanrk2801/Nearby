@@ -21,8 +21,11 @@ export function PhoneScreen() {
   });
   const send = useMutation({
     mutationFn: ({ phone }: { phone: string }) => requestCode(phone),
-    onSuccess: ({ resendAfterSeconds }, { phone }) => {
-      router.push({ pathname: '/code', params: { phone, wait: String(resendAfterSeconds) } });
+    onSuccess: ({ resendAfterSeconds, challengeId }, { phone }) => {
+      router.push({
+        pathname: '/code',
+        params: { phone, challengeId, wait: String(resendAfterSeconds) },
+      });
     },
   });
   const submit = handleSubmit((values) => {

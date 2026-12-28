@@ -2,6 +2,8 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { PushQueue } from '../modules/notifications/push-queue.js';
 import { RealtimePublisher } from '../modules/realtime/realtime.publisher.js';
+import { ENV } from '../config/config.module.js';
+import type { Env } from '../config/env.js';
 import { DB, type Database } from '../database/database.module.js';
 
 const REMIND_BEFORE = '10 minutes';
@@ -13,6 +15,7 @@ export class Housekeeping {
 
   constructor(
     @Inject(DB) private readonly db: Database,
+    @Inject(ENV) private readonly env: Env,
     private readonly realtime: RealtimePublisher,
     private readonly push: PushQueue,
   ) {}
@@ -41,6 +44,12 @@ export class Housekeeping {
       DELETE FROM risk_signals WHERE created_at < now() - interval '90 days'`);
     await this.db.execute(sql`
       DELETE FROM notifications WHERE created_at < now() - interval '90 days'`);
+    // A number that was refused for age, and deleted its account, may try again after this.
+    await this.db.execute(sql`
+      UPDATE users SET age_refused_at = NULL, phone_hmac = CASE
+        WHEN return_status IS NOT NULL OR review_hold_at IS NOT NULL THEN phone_hmac END
+      WHERE status = 'deleted'
+        AND age_refused_at < now() - make_interval(days => ${this.env.AGE_RETRY_DAYS})`);
     // Somebody who closed the selfie page and never came back.
     await this.db.execute(sql`
       UPDATE verifications SET status = 'expired', decided_at = now()

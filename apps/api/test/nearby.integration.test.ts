@@ -9,10 +9,6 @@ import {
 import { distanceM, type Position, snapToCell } from '@nearby/geo';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { describeApi } from '../src/app.js';
-import { DB, type Database } from '../src/database/database.module.js';
-import { Housekeeping } from '../src/maintenance/housekeeping.js';
-import { PushQueue } from '../src/modules/notifications/push-queue.js';
-import { RealtimePublisher } from '../src/modules/realtime/realtime.publisher.js';
 import { DISCOVERY_QUERY } from '../src/modules/discovery/discovery-query.js';
 import { codeOf, type Member, startTestApi, type TestApi } from './helpers.js';
 
@@ -118,11 +114,30 @@ describe('Nearby Mode', () => {
     await move(near(250)).expect(204);
   });
 
+  it('keeps the wait after switching off, and notices somebody walking along a border', async () => {
+    await start().expect(200);
+    await api.call('delete', '/nearby/session', me).expect(204);
+    expect(codeOf(await start(me, { cell: near(260) }))).toBe('RATE_LIMITED');
+    await start().expect(200);
+    for (let i = 1; i <= 24; i++) {
+      await api.call('delete', '/nearby/session', me).expect(204);
+      for (const key of await api.redis.keys('cell:last:*')) await api.redis.hset(key, 'at', 0);
+      await start(me, { cell: near(i % 2 === 0 ? 0 : 260) }).expect(200);
+    }
+    expect(await signals()).toEqual(['edge_crossing']);
+  });
+
+  it('goes off with signing out', async () => {
+    await start().expect(200);
+    await api.call('post', '/auth/logout', me).expect(204);
+    expect((await api.db.query('SELECT 1 FROM active_sessions')).rowCount).toBe(0);
+  });
+
   it('limits how many places an account can appear in per day', async () => {
     const statuses = [];
     // Switching off in between, as a scanner would.
     for (let i = 0; i < 41; i++) {
-      await api.redis.del(`limit:nearby:start:${me.id}`);
+      await api.redis.del(`limit:nearby:start:${me.id}`, ...(await api.redis.keys('cell:last:*')));
       statuses.push((await start(me, { cell: near(i * 260) })).status);
       await api.call('delete', '/nearby/session', me);
     }
@@ -168,6 +183,7 @@ describe('the deck', () => {
     [800, 'wider_area'],
   ])('%i m away is "%s"', async (metres, band) => {
     await api.call('delete', '/nearby/session', other);
+    await api.redis.del(...(await api.redis.keys('cell:last:*')));
     await start(other, { cell: near(metres), radiusM: 1000 }).expect(200);
     await start(me, { radiusM: 1000 }).expect(200);
     expect((await deckOf())[0]?.distance).toBe(band);
@@ -222,11 +238,7 @@ describe('the deck', () => {
   });
 
   it('leaves out people already swiped, until a pass is 30 days old', async () => {
-    const housekeeping = new Housekeeping(
-      api.app.get<Database>(DB),
-      api.app.get(RealtimePublisher),
-      api.app.get(PushQueue),
-    );
+    const housekeeping = api.housekeeping();
     await api.db.query(`INSERT INTO swipes VALUES ($1, $2, 'pass')`, [me.id, other.id]);
     await housekeeping.run();
     expect(await sees(me, other)).toBe(false);

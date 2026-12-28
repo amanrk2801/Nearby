@@ -4,7 +4,7 @@ For moderators. Status: draft. Response times are set only after the lawyer conf
 
 ## Order of work
 1. **Urgent reports:** intimate pictures, someone under 18, threats. The account is already hidden when you see the report.
-2. Other reports, oldest first.
+2. Other reports, oldest first. Those by people who report very often come last.
 3. Photos to check.
 4. Flagged accounts, once a day.
 
@@ -30,7 +30,7 @@ For moderators. Status: draft. Response times are set only after the lawyer conf
 | You know the person | Leave it to a colleague |
 
 ## Photos
-Approve a photo with one adult whose face can be seen. Reject nudity, weapons, contact details, and pictures of only other people. "Looks the same as" means another account has nearly the same picture: open both, and reject the later one unless it is clearly the same person.
+Approve a photo with one adult whose face can be seen. A photo that was approved by mistake can be taken down from the account's page. Reject nudity, weapons, contact details, and pictures of only other people. "Looks the same as" means another account has nearly the same picture: open both, and reject the later one unless it is clearly the same person.
 
 ## Rehearsal
 Do this before the public beta, once by day and once by night, with the people who will really be on call.

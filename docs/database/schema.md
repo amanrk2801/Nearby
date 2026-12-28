@@ -71,6 +71,8 @@ Deferred, in [deferred-schema.sql](deferred-schema.sql): `venues`, `venue_sessio
 - **An under-18 birth date is never stored**, only `users.age_refused_at`.
 - **`users` rows become scrubbed tombstones on deletion**; this is the only soft delete. Reports and bans still need something to reference.
 - **Two database roles.** `nearby_owner` runs migrations; `nearby_app`, used by the API, can only read and write rows, and cannot alter audit history.
+- **`users.return_status` is for deleted accounts only.** It says that the number comes back suspended. See [account deletion](../architecture/security-privacy.md#account-deletion).
+- **`blocks.blocked_name` is the name as it was when blocking**, and empty for somebody never met, so blocking an ID tells nothing about it.
 - **A hold is not a status.** `users.review_hold_at` hides an account while an urgent report waits, and ending it returns the account to where it was.
 - **The verified badge follows the photo.** `user_photos.verified_at` says which photos a selfie was compared with; `user_profiles.verified_at` is what others see.
 - **`user_photos.fingerprint`** is a 64-bit summary for finding copies. The photo cannot be rebuilt from it.
@@ -105,5 +107,5 @@ These are proposed product defaults, not legal conclusions. Rows marked † wait
 | Revoked auth sessions | 90 days |
 | Selfie images | Not stored by us; the provider must delete after the check † |
 | Reports, evidence, moderation actions | † 1 year after closing |
-| Phone keyed hash of banned accounts | † while the ban stands |
+| Phone keyed hash of deleted accounts | Erased, except † while a suspension or ban stands, a report waits, or the wait after an age refusal runs |
 | Processing logs without location | † 1 year |

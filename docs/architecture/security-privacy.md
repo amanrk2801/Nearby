@@ -29,7 +29,7 @@ stateDiagram-v2
 - **Uploads are never viewable.** They go to a separate private bucket, are read once by the worker and erased.
 - **What is checked is what is kept.** Each processing run writes to its own random location and only one can become the photo, so swapping the upload during processing has no effect.
 - **Only `approved` photos may be shown to others.** The database refuses to approve an unprocessed photo.
-- **Erasing cannot be forgotten.** Deleting a photo or an account queues its files in the same transaction, by trigger. The worker erases them and retries until it succeeds. A viewing link already handed out stops working once the file is gone.
+- **Erasing cannot be forgotten.** Deleting a photo or an account queues its files in the same transaction, by trigger. The worker erases them and retries until it succeeds. A viewing link lasts 10 to 15 minutes, and stops earlier once the file is gone. Staff can take down a photo they had approved.
 - PostgreSQL holds the state. The queue only makes the worker start sooner; it also looks for missed work every minute.
 
 **Set up with AWS:** both buckets private with public access blocked, a rule that deletes incoming files after one day (a link can be reused after the photo is removed), and CloudFront signed URLs in place of S3 ones.
@@ -76,7 +76,7 @@ The blocked person is not told why. Unblocking does not restore the match.
 2. The database records every status change in `report_events` by trigger; the API has no permission to alter that history.
 3. Every moderator view and action goes to `moderation_actions`, which can be added to but not edited.
 4. `due_at` comes from the response-time policy in force, with its version stored. The policy is set only after legal review.
-5. **High-risk reasons (intimate imagery, underage, threats) hide the account at once** until somebody decides. Chats of the reported person stop too. This can be misused, so it does not happen for people who report often, or who already had a report about the same person dismissed. Overdue reports are written to the log as errors; an alert on that line, set up with AWS, pages the on-call person.
+5. **High-risk reasons (intimate imagery, underage, threats) hide the account at once** until somebody decides. Chats of the reported person stop too. This can be misused, so it takes a reporter in good standing: an active account that does not report often, has not urgently reported this person before, and had no urgent report dismissed in the last 90 days. Every report is still saved, but the same one again adds nothing while the first waits. Overdue reports are written to the log as errors; an alert on that line, set up with AWS, pages the on-call person.
 
 ## Automatic checks
 | Check | Notices | Then |
@@ -89,7 +89,7 @@ The blocked person is not told why. Unblocking does not restore the match.
 They count, and keep no text or place: Redis holds keyed hashes for a day, `risk_signals` holds only the kind and time. None of them bans anyone. The app also warns people under a message from a new match that asks for money, or has a link or phone number. That is worked out on the phone.
 
 ## Copy of my data
-Needs a fresh code, like deleting. It holds what the person gave us and what we recorded about them, and never another person's words. Whether it must also hold more, for example who reported them, is a question for the lawyer.
+Needs a fresh code, like deleting. It includes the refusal for age, photo rejections, notifications, devices and earlier deletion requests. People from matches that ended are not named. It holds what the person gave us and what we recorded about them, and never another person's words. Whether it must also hold more, for example who reported them, is a question for the lawyer.
 
 ## App stores
 - Google Play requires dating apps to use its [Restrict Minor Access feature](https://support.google.com/googleplay/android-developer/answer/16838200) and to meet its [Child Safety Standards](https://support.google.com/googleplay/android-developer/answer/14747720), including a named contact.
@@ -105,7 +105,15 @@ Tracked in `deletion_requests` as three stages, because different rules may appl
 | Stage 2: content | Photos, messages, swipes, interests and notifications erased |
 | Stage 3: personal data | Profile, preferences, tokens, phone and birth date erased; a blank row remains for references |
 
-**Built in 2.4.** `AccountEraser` in the worker runs the stages, each saved separately. Asking needs a code sent for this purpose only; the grace period is `DELETION_GRACE_DAYS` (7 by default, a product choice). A test checks every column that refers to an account. What remains is the empty row, the dates of consent and the deletion record. The keyed phone hash also goes, except for a suspended account, so that deleting is not a way around the suspension.
+**Built in 2.4.** `AccountEraser` in the worker runs the stages, each saved separately. Asking needs a code sent for this purpose only; the grace period is `DELETION_GRACE_DAYS` (7 by default, a product choice). A test checks every column that refers to an account. What remains is the empty row, the dates of consent and the deletion record. The keyed phone hash normally goes too. **It stays while something still applies to that number**, so that deleting is not a way out:
+
+| Reason | A new account with the same number | The hash goes |
+|---|---|---|
+| Suspended or banned | Starts suspended | When an admin lifts it |
+| A report is undecided | Starts hidden; the decision applies to it | When the last report is dismissed |
+| Refused for being under 18 | Must wait for the rest of `AGE_RETRY_DAYS` | After that time |
+
+Whether we may keep it is question 5 for the lawyer. Blocks do not survive: somebody who deletes their account and returns is a new person to those who had blocked them.
 
 The database refuses to complete stage 3 before the first two. **What stage 1 keeps is an open legal question**, so it currently sets nothing aside. The policy in `apps/api/src/config/policies.ts` is marked as a draft, and production refuses to start with a draft. Backups expire on a schedule, and deletions are replayed after any restore.
 

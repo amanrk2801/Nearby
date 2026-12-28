@@ -37,13 +37,17 @@ export class ConsentsService {
 
   /** The record stays, marked as withdrawn. Without it the account is hidden at once. */
   async withdraw(userId: string, purpose: ConsentPurpose): Promise<void> {
-    await this.db
-      .update(consents)
-      .set({ withdrawnAt: sql`now()` })
-      .where(this.live(userId, purpose));
-    if (purpose === 'location_discovery') {
-      await this.db.delete(activeSessions).where(eq(activeSessions.userId, userId));
-    }
+    await this.db.transaction(async (tx) => {
+      // Starting Nearby takes this lock too, so it cannot begin on an agreement that just ended.
+      await tx.execute(sql`SELECT 1 FROM users WHERE id = ${userId} FOR UPDATE`);
+      await tx
+        .update(consents)
+        .set({ withdrawnAt: sql`now()` })
+        .where(this.live(userId, purpose));
+      if (purpose === 'location_discovery') {
+        await tx.delete(activeSessions).where(eq(activeSessions.userId, userId));
+      }
+    });
     if (purpose === 'selfie_verification') {
       await this.db.execute(sql`DELETE FROM verifications WHERE user_id = ${userId}`);
       await this.db.execute(

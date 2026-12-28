@@ -81,6 +81,16 @@ class ProbeController {
     await this.db.insert(users).values([user, user]);
   }
 
+  @Post('busy')
+  @ApiContract({ summary: 'More work than connections', access: 'public', response: null })
+  async busy() {
+    const slow = () => this.db.execute('SELECT pg_sleep(3.5)');
+    // Two connections, so the third waits too long. The others must end before the next test.
+    const results = await Promise.allSettled([slow(), slow(), slow()]);
+    const failed = results.find((result) => result.status === 'rejected');
+    if (failed) throw failed.reason;
+  }
+
   @Get('careless-log')
   @ApiContract({
     summary: 'Logs things it should not',
@@ -104,7 +114,7 @@ let lines: string[] = [];
 
 beforeAll(async () => {
   app = await createApp(
-    { ...testEnv, LOG_LEVEL: 'info' },
+    { ...testEnv, LOG_LEVEL: 'info', DATABASE_POOL_MAX: 2 },
     { imports: [ProbeModule], logStream: { write: (line) => void lines.push(line) } },
   );
   await app.init();
@@ -142,6 +152,12 @@ describe('contracts', () => {
     expect(res.status).toBe(500);
     expect(errorOf(res).code).toBe('INTERNAL');
     expect(res.text + lines.join('')).not.toContain('9876500001');
+  });
+
+  it('asks to come back later when no database connection is free', async () => {
+    const res = await request(server).post('/v1/probe/busy').expect(503);
+    expect(errorOf(res)).toMatchObject({ code: 'UNAVAILABLE', retryAfterSeconds: 5 });
+    expect(res.headers['retry-after']).toBe('5');
   });
 });
 

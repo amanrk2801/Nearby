@@ -1,8 +1,9 @@
-import { interestsSchema, meSchema } from '@nearby/contracts';
+import { consentNoticeSchema, interestsSchema, meSchema } from '@nearby/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DB, type Database } from '../src/database/database.module.js';
 import { DevelopmentOtpSender, OtpSender } from '../src/modules/auth/otp-sender.js';
 import { AccountEraser } from '../src/modules/deletion/account-eraser.js';
+import { testEnv } from './env.js';
 import { codeOf, type Member, startTestApi, type TestApi } from './helpers.js';
 
 let api: TestApi;
@@ -122,7 +123,7 @@ describe('deleting an account', () => {
   };
   const erase = async () => {
     await api.db.query('UPDATE deletion_requests SET execute_after = now()');
-    await new AccountEraser(api.app.get<Database>(DB)).run();
+    await new AccountEraser(api.app.get<Database>(DB), testEnv).run();
   };
 
   it('needs a code sent for this purpose', async () => {
@@ -187,12 +188,102 @@ describe('deleting an account', () => {
     expect((await api.signIn(me.phone)).id).not.toBe(me.id);
   });
 
+  const leave = async () => {
+    await api.redis.del(...(await api.redis.keys('limit:otp:*')), 'none');
+    await api.call('post', '/me/deletion', me, { code: await askCode() }).expect(202);
+    await erase();
+  };
+  const report = (reason: string) =>
+    api.db.query(`INSERT INTO reports (reporter_id, reported_id, reason) VALUES ($1, $2, $3)`, [
+      other.id,
+      me.id,
+      reason,
+    ]);
+  const decide = async (action: string) => {
+    const { rows } = await api.db.query<{ id: string }>(
+      `SELECT id FROM reports WHERE status = 'open'`,
+    );
+    await api
+      .call('post', `/admin/reports/${rows[0]?.id}/decision`, await api.staff('admin'), {
+        action,
+        note: 'Checked it',
+      })
+      .expect(204);
+  };
+  const onHold = async (id: string) =>
+    (await api.db.query('SELECT 1 FROM users WHERE id = $1 AND review_hold_at IS NOT NULL', [id]))
+      .rowCount === 1;
+  const hash = async () =>
+    (
+      await api.db.query<{ h: Buffer | null }>('SELECT phone_hmac AS h FROM users WHERE id = $1', [
+        me.id,
+      ])
+    ).rows[0]?.h;
+  let other: Member;
+
+  it.each([
+    ['ban', 'suspended'],
+    ['dismiss', 'onboarding'],
+  ])('is not a way out of a report: %s reaches the new account', async (action, status) => {
+    other = await api.member();
+    await report('underage');
+    await leave();
+    const again = await api.signIn(me.phone);
+    expect(await onHold(again.id)).toBe(true);
+    await decide(action);
+    // A ban ends the new account, too.
+    expect(await statusOf(again.id)).toBe(action === 'ban' ? 'banned' : status);
+    expect(await onHold(again.id)).toBe(false);
+    if (action === 'dismiss') expect(await hash()).toBeNull();
+  });
+
+  it('is not a way out of a decision that comes before returning', async () => {
+    other = await api.member();
+    await report('threat_or_violence');
+    await leave();
+    await decide('suspend');
+    expect(await statusOf((await api.signIn(me.phone)).id)).toBe('suspended');
+  });
+
+  it('is not a way around the age limit, which ends on time', async () => {
+    await api.db.query(
+      `UPDATE users SET status = 'onboarding', birth_date = NULL, age_refused_at = now() WHERE id = $1`,
+      [me.id],
+    );
+    await leave();
+    const again = await api.signIn(me.phone);
+    const notice = await api.call('get', '/consent-notice?purpose=core_service', null);
+    const { version } = consentNoticeSchema.parse(notice.body);
+    await api
+      .call('post', '/me/consents', again, { purpose: 'core_service', noticeVersion: version })
+      .expect(204);
+    const tries = (as: Member) =>
+      api.call('post', '/me/birth-date', as, { birthDate: '1990-01-01' });
+    expect(codeOf(await tries(again))).toBe('UNDERAGE');
+    await api.db.query(`UPDATE users SET age_refused_at = now() - interval '31 days'`);
+    await api.housekeeping().run();
+    expect(await hash()).toBeNull();
+    await tries(again).expect(204);
+  });
+
   it('is not a way out of a suspension', async () => {
     const sent = await askCode();
     await api.db.query(`UPDATE users SET status = 'suspended'`);
     await api.call('post', '/me/deletion', me, { code: sent }).expect(202);
     await erase();
     expect(await statusOf()).toBe('deleted');
-    expect(await statusOf((await api.signIn(me.phone)).id)).toBe('suspended');
+    const again = await api.signIn(me.phone);
+    expect(await statusOf(again.id)).toBe('suspended');
+
+    // Once an admin has lifted it, it stays lifted.
+    await api
+      .call('post', `/admin/accounts/${again.id}/actions`, await api.staff('admin'), {
+        action: 'unsuspend',
+        note: 'Checked it',
+      })
+      .expect(204);
+    me = again;
+    await leave();
+    expect(await statusOf((await api.signIn(me.phone)).id)).toBe('onboarding');
   });
 });

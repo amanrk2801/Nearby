@@ -1,9 +1,10 @@
 import type { MyPhoto } from '@nearby/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import * as picker from 'expo-image-picker';
 import { Alert } from 'react-native';
 import * as api from '@/services/api';
+import { press } from '@/testing/press';
 import { PhotosStep } from './photos-step';
 import { sendPhoto } from './send-photo';
 
@@ -64,7 +65,7 @@ it('sends the chosen photos, never more than fit', async () => {
   const assets = ['x', 'y', 'z'].map((uri) => ({ uri, width: 900, height: 900 }));
   pick.mockResolvedValue({ canceled: false, assets });
   await show();
-  await fireEvent.press(await screen.findByLabelText('Add photos'));
+  await press('Add photos');
   expect(pick).toHaveBeenCalledWith(expect.objectContaining({ selectionLimit: 2, exif: false }));
   expect(send.mock.calls.map(([asset]) => asset.uri)).toEqual(['x', 'y']);
 });
@@ -73,7 +74,7 @@ it('makes another photo the main one', async () => {
   photos = [photo('a', 'approved'), photo('b', 'approved')];
   const alert = jest.spyOn(Alert, 'alert').mockImplementation();
   await show();
-  await fireEvent.press(await screen.findByLabelText('Photo 2'));
+  await press('Photo 2');
   const buttons = alert.mock.calls[0]?.[2] ?? [];
   await act(async () => {
     buttons.find((button) => button.text === 'Make main photo')?.onPress?.();

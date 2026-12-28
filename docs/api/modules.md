@@ -16,7 +16,7 @@ create(@Body() body: SwipeRequest) { ... }
 - The API documentation is generated from it (`/docs`, not served in production).
 - An endpoint without a contract returns 500, so one cannot be forgotten.
 
-Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`. Everything else becomes `INTERNAL` with a generic message. `AppError` text reaches the client and the log, so it must not contain personal data.
+Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`. Everything else becomes `INTERNAL` with a generic message. When no database connection is free in time the answer is `503 UNAVAILABLE` with `Retry-After`. `AppError` text reaches the client and the log, so it must not contain personal data.
 
 ## Conventions
 - REST under `/v1`, JSON, bearer access token. OpenAPI is generated from `packages/contracts`.
@@ -51,7 +51,7 @@ Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`
 ## Endpoints
 | Method and path | Purpose |
 |---|---|
-| `POST /v1/auth/otp/request` | Send code; same response whether or not the number has an account |
+| `POST /v1/auth/otp/request` | Send code and return a challenge ID, needed to verify; same response whether or not the number has an account |
 | `POST /v1/auth/otp/verify` | Exchange code for tokens |
 | `POST /v1/auth/refresh` · `POST /v1/auth/logout` | Rotate · end session |
 | `GET /v1/auth/sessions` · `DELETE /v1/auth/sessions/:id` | List devices · sign one out |
@@ -84,11 +84,11 @@ Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`
 | `GET /v1/notifications` · `POST /v1/notifications/read` | In-app list |
 | `PUT /v1/push-token` | Register device |
 | `GET /v1/admin/me` | Who I am. Everything under `/v1/admin` is for staff only |
-| `GET /v1/admin/reports` · `GET /v1/admin/reports/:id` | Queue · one report with its evidence; opening it is recorded |
+| `GET /v1/admin/reports?skip=` · `GET /v1/admin/reports/:id` | Queue, frequent reporters last · one report with its evidence; opening it is recorded |
 | `POST /v1/admin/reports/:id/decision` | `dismiss`, `warn`, `suspend` or `ban`, with a reason |
 | `GET /v1/admin/accounts/flagged` · `GET /v1/admin/accounts/:id` | What automatic checks noticed · one account; opening it is recorded |
 | `POST /v1/admin/accounts/:id/actions` | As above, and `release` or `unsuspend` |
-| `GET /v1/admin/photos` · `POST /v1/admin/photos/:id/decision` | Photos to check, with copies · `approve` or `reject` |
+| `GET /v1/admin/photos` · `POST /v1/admin/photos/:id/decision` | Photos to check, with copies · `approve` or `reject`; an approved one can still be rejected |
 
 ### Example: start Nearby Mode
 ```http
@@ -144,8 +144,9 @@ To be tuned in beta.
 
 | Action | Limit |
 |---|---|
-| OTP request | 1 per 30 s and 5 per day per number; 60 per hour per IP; 1,000 per day in total |
+| OTP request | 1 per 30 s and 5 per day per number; 60 per hour per IP; 1,000 per day in total for known numbers, and as many for new ones |
 | OTP attempts | 5 per code; 200 per hour per IP |
+| Changing cell | Once per 5 minutes, 40 cells per day |
 | Photo uploads | 40 per day |
 | Deck | 30 per 10 minutes; 5 for an account that looks like it is scanning |
 | Likes | 100 per day |

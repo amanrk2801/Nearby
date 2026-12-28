@@ -14,15 +14,18 @@ import { formatPhone } from './phone';
 interface Props {
   phone: string;
   resendAfterSeconds: number;
+  /** Which code this is. The API wants it back with the digits. */
+  challengeId: string;
 }
 
-export function CodeScreen({ phone, resendAfterSeconds }: Props) {
+export function CodeScreen({ phone, resendAfterSeconds, challengeId: first }: Props) {
   const theme = useTheme();
   const [code, setCode] = useState('');
+  const [challengeId, setChallengeId] = useState(first);
   const [wait, restartWait] = useCountdown(resendAfterSeconds);
 
   const verify = useMutation({
-    mutationFn: (value: string) => signIn(phone, value),
+    mutationFn: (value: string) => signIn(phone, value, challengeId),
     onError: () => {
       setCode('');
     },
@@ -32,6 +35,7 @@ export function CodeScreen({ phone, resendAfterSeconds }: Props) {
     onSuccess: (result) => {
       verify.reset();
       setCode('');
+      setChallengeId(result.challengeId);
       restartWait(result.resendAfterSeconds);
     },
     onError: (error) => {

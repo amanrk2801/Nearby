@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
   type AccountAction,
@@ -11,6 +11,7 @@ import {
   type ReportDecision,
   reportDecisionSchema,
   reportDetailSchema,
+  reportQueueQuerySchema,
   reportQueueSchema,
   staffMeSchema,
 } from '@nearby/contracts';
@@ -39,9 +40,14 @@ export class AdminController {
   }
 
   @Get('reports')
-  @ApiContract({ summary: 'Reports to decide', access: 'staff', response: reportQueueSchema })
-  reports() {
-    return this.moderation.queue();
+  @ApiContract({
+    summary: 'Reports to decide',
+    access: 'staff',
+    query: reportQueueQuerySchema,
+    response: reportQueueSchema,
+  })
+  reports(@Query() { skip }: z.infer<typeof reportQueueQuerySchema>) {
+    return this.moderation.queue(skip);
   }
 
   @Get('reports/:id')
@@ -110,7 +116,7 @@ export class AdminController {
 
   @Post('photos/:id/decision')
   @ApiContract({
-    summary: 'Approve or reject a photo',
+    summary: 'Approve or reject a photo. Rejecting also takes down one that was approved',
     access: 'staff',
     status: 204,
     params: adminIdSchema,

@@ -1,18 +1,21 @@
 import {
   type ReportDecision,
   reportDetailSchema,
+  REPORTS_SHOWN,
   reportQueueSchema,
   type StaffRole,
 } from '@nearby/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { get, post } from './api';
 import { AccountCard, type Choice, Decide, Loaded, Photo } from './parts';
 import { due, plain, REASON, when } from './words';
 
 export function Reports() {
+  const [skip, setSkip] = useState(0);
   const query = useQuery({
-    queryKey: ['reports'],
-    queryFn: () => get('reports', reportQueueSchema),
+    queryKey: ['reports', skip],
+    queryFn: () => get(`reports?skip=${skip}`, reportQueueSchema),
     refetchInterval: 30_000,
   });
   return (
@@ -20,7 +23,7 @@ export function Reports() {
       <h1>Reports</h1>
       <Loaded query={query}>
         {({ items, waiting }) =>
-          items.length === 0 ? (
+          waiting === 0 ? (
             <p>Nothing is waiting.</p>
           ) : (
             <>
@@ -55,6 +58,28 @@ export function Reports() {
                   })}
                 </tbody>
               </table>
+              <p className="buttons">
+                {skip > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSkip(Math.max(0, skip - REPORTS_SHOWN));
+                    }}
+                  >
+                    Earlier in the list
+                  </button>
+                )}
+                {skip + items.length < waiting && items.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSkip(skip + REPORTS_SHOWN);
+                    }}
+                  >
+                    Further down the list
+                  </button>
+                )}
+              </p>
             </>
           )
         }

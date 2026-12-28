@@ -1,5 +1,7 @@
 import type { AdminAccount, StaffRole } from '@nearby/contracts';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
+import { post } from './api';
 import { plain, when } from './words';
 
 /** Loading, a problem, or the content. */
@@ -138,6 +140,11 @@ export function Decide<A extends string>({
 }
 
 export function AccountCard({ account }: { account: AdminAccount }) {
+  const queryClient = useQueryClient();
+  const takeDown = useMutation({
+    mutationFn: (id: string) => post(`photos/${id}/decision`, { decision: 'reject' }),
+    onSettled: () => queryClient.invalidateQueries(),
+  });
   return (
     <section className="card">
       <h2>The account now</h2>
@@ -153,10 +160,31 @@ export function AccountCard({ account }: { account: AdminAccount }) {
       <p>Joined {when(account.joinedAt)}</p>
       {account.bio && <p>{account.bio}</p>}
       <div className="photos">
-        {account.photos.map((url, i) => (
-          <Photo key={url} url={url} label={`current photo ${i + 1}`} />
+        {account.photos.map(({ id, url, approved }, i) => (
+          <div key={id}>
+            <Photo url={url} label={`current photo ${i + 1}`} />
+            {approved ? (
+              <button
+                type="button"
+                aria-label={`Take down current photo ${i + 1}`}
+                disabled={takeDown.isPending}
+                onClick={() => {
+                  if (confirm('Take this photo down? This cannot be undone.')) takeDown.mutate(id);
+                }}
+              >
+                Take down
+              </button>
+            ) : (
+              <small>Not shown to others</small>
+            )}
+          </div>
         ))}
       </div>
+      {takeDown.error && (
+        <p role="alert" className="problem">
+          {takeDown.error.message}
+        </p>
+      )}
       <h3>What automatic checks noticed in 90 days</h3>
       {account.signals.length === 0 && <p>Nothing.</p>}
       <ul>

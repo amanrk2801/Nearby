@@ -56,4 +56,8 @@ Tracked in [launch-dependencies.md](launch-dependencies.md).
 | 6.3 Automated checks | Done for copied photos, scams, repeated messages and location scanning. Nudity and age checks need a provider (D9) |
 | 6.4 Home hide zone, data export | Done |
 | Phase 6 exit test | **Open.** The [report](../operations/moderation.md#rehearsal) and [breach](../operations/breach.md#drill) rehearsals need the people who will be on call |
-| 7.1 to 7.5 Launch | Next |
+| 7.1 End-to-end tests | Done through the public API: two people, a moderator and a live socket, from sign-up to deletion. On two real phones: open (D4) |
+| 7.2 Load test and tuning | Done [on a laptop](../../infrastructure/benchmarks/journey/README.md). Staging waits for D8 |
+| 7.3 Penetration test | [Internal review](../operations/security-review.md) done and its findings fixed. **The outside test is open** |
+| 7.4 Store submission | Checklist ready. Waits for D4 to D6 |
+| 7.5 Closed beta | Plan ready in the [launch checklist](../operations/launch.md). Waits for SMS, moderation cover and legal texts |

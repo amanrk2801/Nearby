@@ -2,10 +2,10 @@ import { Body, Controller, Delete, Get, Ip, Param, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
   authSessionsSchema,
-  otpRequestedSchema,
   otpRequestSchema,
   otpVerifySchema,
   refreshSchema,
+  signInCodeSchema,
   tokensSchema,
 } from '@nearby/contracts';
 import { z } from 'zod';
@@ -33,10 +33,10 @@ export class AuthController {
     access: 'public',
     status: 202,
     body: otpRequestSchema,
-    response: otpRequestedSchema,
+    response: signInCodeSchema,
   })
-  requestCode(@Body() body: z.infer<typeof otpRequestSchema>, @Ip() ip: string) {
-    return this.otp.request(body.phone, ip);
+  async requestCode(@Body() body: z.infer<typeof otpRequestSchema>, @Ip() ip: string) {
+    return this.otp.requestSignIn(body.phone, ip, await this.users.isKnown(body.phone));
   }
 
   @Post('otp/verify')
@@ -47,7 +47,7 @@ export class AuthController {
     response: tokensSchema,
   })
   async verifyCode(@Body() body: z.infer<typeof otpVerifySchema>, @Ip() ip: string) {
-    await this.otp.verify(body.phone, body.code, ip);
+    await this.otp.verifySignIn(body.phone, body.code, ip, body.challengeId);
     const user = await this.users.findOrCreate(body.phone);
     // Only the owner of the number gets this far, so this does not reveal accounts to others.
     if (user.status === 'banned') {

@@ -209,6 +209,16 @@ describe('blocking', () => {
     expect(await list(asha)).toEqual([]);
   });
 
+  it('keeps the name as it was, and gives none for somebody never met', async () => {
+    const stranger = await api.member({ name: 'Meera' });
+    await match();
+    await block(asha, ravi.id).expect(204);
+    await block(asha, stranger.id).expect(204);
+    await api.db.query(`UPDATE user_profiles SET display_name = 'Renamed'`);
+    const { items } = blocksSchema.parse((await api.call('get', '/blocks', asha)).body);
+    expect(items.map((item) => item.displayName).sort()).toEqual(['Ravi', 'Someone you blocked']);
+  });
+
   it('does not reveal whether an account exists', async () => {
     await block(asha, '0197a1b2-7c3d-7e4f-8a5b-6c7d8e9f0a1b').expect(204);
     await block(asha, asha.id).expect(204);

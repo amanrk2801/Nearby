@@ -35,6 +35,17 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...valid, NODE_ENV: 'production' })).toThrow(/local development/);
   });
 
+  it.each([
+    ['TRUST_PROXY_HOPS', {}],
+    ['REDIS_URL', {}],
+    ['DATABASE_URL', {}],
+    ['STAFF_OIDC_JWKS_URL', { STAFF_OIDC_JWKS_URL: 'http://id.example.com/keys' }],
+  ])('refuses an unsafe %s in production', (name, extra) => {
+    expect(() => parseEnv({ ...valid, ...extra, NODE_ENV: 'production' })).toThrow(
+      new RegExp(`${name}: must`),
+    );
+  });
+
   it('refuses to log sign-in codes in production', () => {
     expect(() => parseEnv({ ...valid, NODE_ENV: 'production' })).toThrow(/OTP_SENDER/);
   });

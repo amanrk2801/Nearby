@@ -1,11 +1,12 @@
 import type { Card, NearbySession } from '@nearby/contracts';
 import { isCellCentre } from '@nearby/geo';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import * as SecureStore from 'expo-secure-store';
 import { Alert, AppState } from 'react-native';
 import * as api from '@/services/api';
+import { press } from '@/testing/press';
 import { answered } from './deck';
 import { timeLeft } from './labels';
 import { NearHomeScreen } from './near-home-screen';
@@ -130,9 +131,6 @@ const show = (what = <NearbyScreen />) =>
 const started = () =>
   request.mock.calls.find(([, options]) => options?.method === 'PUT')?.[1]?.body as
     { cell: { lat: number; lng: number } } | undefined;
-const press = async (label: string) => {
-  await fireEvent.press(await screen.findByLabelText(label));
-};
 
 it('waits for the team’s check before offering Nearby', async () => {
   status = 'onboarding';

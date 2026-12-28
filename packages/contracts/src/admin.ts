@@ -33,6 +33,11 @@ export const reportSummarySchema = z.object({
   onHold: z.boolean(),
 });
 export type ReportSummary = z.infer<typeof reportSummarySchema>;
+/** How many the queue returns at once. */
+export const REPORTS_SHOWN = 100;
+export const reportQueueQuerySchema = z.object({
+  skip: z.coerce.number().int().min(0).max(100_000).default(0),
+});
 export const reportQueueSchema = z.object({
   items: z.array(reportSummarySchema),
   waiting: z.number().int(),
@@ -53,7 +58,7 @@ export const adminAccountSchema = z.object({
   bio: z.string().nullable(),
   verified: z.boolean(),
   joinedAt: time,
-  photos: z.array(z.url()),
+  photos: z.array(z.object({ id: z.uuid(), url: z.url(), approved: z.boolean() })),
   history: z.array(historySchema),
   /** What automatic checks noticed in the last 90 days, by kind. Never a place. */
   signals: z.array(z.object({ kind: z.string(), count: z.number().int(), lastAt: time })),
