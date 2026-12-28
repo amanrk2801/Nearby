@@ -17,7 +17,7 @@ pnpm dev           # API on http://localhost:3000
 ```
 Check it: `curl http://localhost:3000/health/ready` returns `"status":"ok"`. API documentation is at http://localhost:3000/docs.
 
-In a second terminal, run `pnpm mobile` and open the app in an iOS simulator, Android emulator or Expo Go. It shows whether it can reach the API. On an Android emulator or a real phone, first change `EXPO_PUBLIC_API_URL` as described in `apps/mobile/.env.example`.
+In a second terminal, run `pnpm mobile` and open the app in an iOS simulator, Android emulator or Expo Go. It shows whether it can reach the API. On Android or a real phone, first set `EXPO_PUBLIC_API_URL` to your computer's Wi-Fi address, as described in `apps/mobile/.env.example`.
 
 ## Commands
 | Command | Does |
@@ -36,6 +36,17 @@ In a second terminal, run `pnpm mobile` and open the app in an iOS simulator, An
 | `packages/config` | Shared TypeScript and ESLint settings |
 | `infrastructure` | Docker files and benchmarks |
 
+## Branches
+| Branch | Purpose | Receives |
+|---|---|---|
+| `main` | Production | Pull requests from `qa` |
+| `qa` | Testing before release | Pull requests from `dev` |
+| `dev` | Finished work, integrated | Pull requests from feature branches |
+
+Start work from `dev` on a branch such as `milestone-1.4-otp`. Changes move `dev` → `qa` → `main`, and CI must pass at each step. Use merge commits between these three branches, not squash, so their histories stay aligned. Nothing deploys automatically yet.
+
+An urgent production fix branches from `main`, then is merged back into `qa` and `dev`.
+
 ## Database changes
 1. `pnpm --filter @nearby/api db:new --name add_something` creates an empty SQL file in `apps/api/migrations`.
 2. Write the SQL by hand, then update `apps/api/src/database/schema` if the API uses those columns.
@@ -52,6 +63,7 @@ Never edit a migration that has been merged. Add a new one.
 ## Troubleshooting
 | Problem | Fix |
 |---|---|
+| App says "Cannot reach the API" | Check that `pnpm dev` is running, that `EXPO_PUBLIC_API_URL` has your current Wi-Fi address, and that a phone is on the same Wi-Fi. Windows Firewall may need to allow Node.js. Then restart `pnpm mobile` |
 | Port already in use | Set `NEARBY_PG_PORT` or `NEARBY_REDIS_PORT` before `pnpm infra:up`, and update `apps/api/.env` |
 | Changes to `infrastructure/docker/postgres` have no effect | They run only for a new volume. `docker compose -f infrastructure/docker/compose.yaml down -v` recreates it and **erases local data** |
 | Editor cannot find `@nearby/contracts` | `pnpm --filter @nearby/contracts build` |
