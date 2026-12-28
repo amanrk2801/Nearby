@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
-import { CONSENT_NOTICE } from '../modules/users/consent-notice.js';
+import { CONSENT_NOTICES } from '../modules/users/consent-notice.js';
 import { DRAFT_POLICIES } from './policies.js';
 
 const LOCAL_PASSWORD = 'local-dev-only';
@@ -47,7 +47,11 @@ export const envSchema = z
       path: ['OTP_SENDER'],
       message: 'the development sender cannot be used in production',
     });
-    const texts = { 'consent notice': CONSENT_NOTICE.version, ...DRAFT_POLICIES };
+    const texts = {
+      'consent notice': CONSENT_NOTICES.core_service.version,
+      'location consent notice': CONSENT_NOTICES.location_discovery.version,
+      ...DRAFT_POLICIES,
+    };
     for (const [name, version] of Object.entries(texts)) {
       if (!version.endsWith('-draft')) continue;
       ctx.addIssue({

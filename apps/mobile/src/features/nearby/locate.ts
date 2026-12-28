@@ -1,0 +1,69 @@
+import { type NearbyMove } from '@nearby/contracts';
+import { snapToCell } from '@nearby/geo';
+import * as Location from 'expo-location';
+
+export type LocationProblem = 'denied' | 'blocked' | 'approximate' | 'off' | 'unavailable';
+const MESSAGE: Record<LocationProblem, string> = {
+  denied: 'Nearby needs to know roughly where you are to show who’s around',
+  blocked: 'Allow location for Nearby in your phone’s settings',
+  approximate: 'Turn on precise location for Nearby in your phone’s settings',
+  off: 'Turn on location on your phone',
+  unavailable: 'Your phone can’t find where you are. Try again in the open',
+};
+export class LocationError extends Error {
+  constructor(readonly problem: LocationProblem) {
+    super(MESSAGE[problem]);
+  }
+}
+
+const TIMEOUT_MS = 15_000;
+/** A worse fix could easily be in the wrong cell. */
+const MAX_ERROR_M = 300;
+
+/**
+ * Which grid cell the phone is in. The exact position exists only inside this function: it is
+ * never sent, stored or logged.
+ */
+export async function locateCell({ ask }: { ask: boolean }): Promise<NearbyMove> {
+  await requirePermission(ask);
+  if (!(await Location.hasServicesEnabledAsync())) throw new LocationError('off');
+
+  const position =
+    (await Location.getLastKnownPositionAsync({ maxAge: 60_000, requiredAccuracy: 100 })) ??
+    (await currentPosition());
+  if ((position.coords.accuracy ?? 0) > MAX_ERROR_M) throw new LocationError('unavailable');
+  return {
+    cell: snapToCell({ lat: position.coords.latitude, lng: position.coords.longitude }),
+    mocked: position.mocked ?? false,
+  };
+}
+
+async function requirePermission(ask: boolean): Promise<void> {
+  let permission = await Location.getForegroundPermissionsAsync();
+  if (!permission.granted && ask && permission.canAskAgain) {
+    permission = await Location.requestForegroundPermissionsAsync();
+  }
+  if (!permission.granted) throw new LocationError(permission.canAskAgain ? 'denied' : 'blocked');
+  // An approximate position can be kilometres off, so the cell would be meaningless.
+  if (permission.android?.accuracy === 'coarse' || permission.ios?.accuracy === 'reduced') {
+    throw new LocationError('approximate');
+  }
+}
+
+async function currentPosition(): Promise<Location.LocationObject> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(new LocationError('unavailable'));
+        }, TIMEOUT_MS);
+      }),
+    ]);
+  } catch {
+    throw new LocationError('unavailable');
+  } finally {
+    clearTimeout(timer);
+  }
+}

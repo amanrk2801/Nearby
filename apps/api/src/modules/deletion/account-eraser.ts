@@ -70,6 +70,7 @@ async function eraseContent(tx: Transaction, userId: string): Promise<void> {
 async function erasePersonalData(tx: Transaction, userId: string): Promise<void> {
   await tx.execute(sql`DELETE FROM active_sessions WHERE user_id = ${userId}`);
   await tx.execute(sql`DELETE FROM blocks WHERE blocker_id = ${userId} OR blocked_id = ${userId}`);
+  await tx.execute(sql`DELETE FROM risk_signals WHERE user_id = ${userId}`);
   await tx.execute(sql`DELETE FROM verifications WHERE user_id = ${userId}`);
   await tx.execute(sql`DELETE FROM user_preferences WHERE user_id = ${userId}`);
   await tx.execute(sql`DELETE FROM user_profiles WHERE user_id = ${userId}`);

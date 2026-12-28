@@ -57,7 +57,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @nearby/contracts build
+      - run: pnpm turbo run build --filter=@nearby/contracts --filter=@nearby/geo
       - run: pnpm --filter @nearby/mobile bundle
         env:
           EXPO_PUBLIC_API_URL: https://api.invalid

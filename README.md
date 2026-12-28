@@ -2,7 +2,7 @@
 
 Real-time nearby social discovery for adults: dating, friendship and conversation. Design and decisions are in [docs/](docs/README.md).
 
-**State:** foundation and accounts (milestones 1.1 to 2.4). You can sign in, complete a profile, edit it and delete the account; Nearby Mode comes next.
+**State:** foundation and accounts (milestones 1.1 to 3.4). You can sign in, complete a profile, switch Nearby Mode on and see people close by; likes and matches come next.
 
 ## Set up
 You need Node.js 24, [pnpm](https://pnpm.io/installation) 11 and Docker.
@@ -39,6 +39,7 @@ In a second terminal, run `pnpm mobile` and open the app in an iOS simulator, An
 |---|---|
 | `apps/api` | NestJS API and SQL migrations |
 | `apps/mobile` | Expo app: routes in `app/`, everything else in `src/` |
+| `packages/geo` | Grid that hides exact positions, shared by API and app |
 | `packages/contracts` | Zod schemas shared by API and app |
 | `packages/config` | Shared TypeScript and ESLint settings |
 | `infrastructure` | Docker files and benchmarks |
