@@ -119,4 +119,6 @@ Rules: `contracts` never imports from `api`, so database models cannot reach the
 - Environments: local (Docker Compose), staging, production, in separate AWS accounts. Seed scripts refuse to run in production.
 - Secrets in AWS Secrets Manager; GitHub Actions deploys with OIDC, with no stored AWS keys.
 - CI: lint, types, unit tests, integration tests on real PostGIS and Redis, migration check, image build.
-- Structured logs with request IDs and an allow-list of fields. Phone numbers, tokens, message text and coordinates are never logged.
+- JSON logs. Request lines hold only ID, method, path, status and duration: no headers, bodies, query strings or IP addresses.
+- Database, JSON and validation errors are logged without their text, because it quotes user data. Drizzle, for example, puts query parameters in its messages.
+- As a backstop, known secret field names are redacted and text that looks like a phone number, email, token or coordinate pair is masked. This catches slips; it does not make logging personal data acceptable. Names and message text cannot be recognised by pattern.

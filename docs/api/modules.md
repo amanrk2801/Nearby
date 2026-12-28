@@ -2,9 +2,24 @@
 
 Status: approved 28 Dec 2026
 
+## Building an endpoint
+Every handler declares its contract once:
+
+```ts
+@Post()
+@ApiContract({ summary: 'Like or pass', body: swipeRequestSchema, response: swipeResponseSchema })
+create(@Body() body: SwipeRequest) { ... }
+```
+- The request is validated against it. Input that is not declared is hidden from the handler.
+- The response is filtered by it, so a private field returned by mistake is removed.
+- The API documentation is generated from it (`/docs`, not served in production).
+- An endpoint without a contract returns 500, so one cannot be forgotten.
+
+Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`. Everything else becomes `INTERNAL` with a generic message. `AppError` text reaches the client and the log, so it must not contain personal data.
+
 ## Conventions
 - REST under `/v1`, JSON, bearer access token. OpenAPI is generated from `packages/contracts`.
-- Errors: `{ "error": { "code": "NEARBY_INACTIVE", "message": "...", "requestId": "..." } }`. The app branches on `code`.
+- Errors: `{ "error": { "code": "NEARBY_INACTIVE", "message": "...", "requestId": "..." } }`, plus `fields` for validation problems. The app branches on `code`.
 - Lists: `?cursor=&limit=` returning `{ items, nextCursor }`. Discovery uses the served deck instead.
 - A profile that is blocked, deleted or not visible always returns the same `404`, so its state cannot be probed.
 - Modules call each other's services, never each other's tables. Events such as `match.created` are emitted after commit.

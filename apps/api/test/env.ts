@@ -9,6 +9,7 @@ export const APP_URL = `postgresql://nearby_app:local-dev-only@${PG}/nearby_test
 
 export const testEnv = parseEnv({
   NODE_ENV: 'test',
+  LOG_LEVEL: 'silent',
   DATABASE_URL: APP_URL,
   REDIS_URL: `redis://:local-dev-only@${REDIS}/1`,
 });

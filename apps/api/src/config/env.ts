@@ -6,6 +6,7 @@ const LOCAL_PASSWORD = 'local-dev-only';
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']),
+    LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error', 'silent']).default('info'),
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
