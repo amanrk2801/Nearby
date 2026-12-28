@@ -5,6 +5,9 @@ const valid = {
   NODE_ENV: 'development',
   DATABASE_URL: 'postgresql://app:local-dev-only@localhost:5442/nearby',
   REDIS_URL: 'redis://:local-dev-only@localhost:6389/0',
+  AUTH_SECRET: 'local-dev-only-0123456789abcdefghij',
+  PHONE_HASH_KEY: 'local-dev-only-0123456789abcdefghij',
+  OTP_SENDER: 'development',
 };
 
 describe('parseEnv', () => {
@@ -27,5 +30,9 @@ describe('parseEnv', () => {
 
   it('refuses local passwords in production', () => {
     expect(() => parseEnv({ ...valid, NODE_ENV: 'production' })).toThrow(/local development/);
+  });
+
+  it('refuses to log sign-in codes in production', () => {
+    expect(() => parseEnv({ ...valid, NODE_ENV: 'production' })).toThrow(/OTP_SENDER/);
   });
 });

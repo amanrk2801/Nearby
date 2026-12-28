@@ -2,7 +2,7 @@
 
 Real-time nearby social discovery for adults: dating, friendship and conversation. Design and decisions are in [docs/](docs/README.md).
 
-**State:** foundation only (milestones 1.1 to 1.3). There are no user features yet.
+**State:** foundation (milestones 1.1 to 1.5). You can sign in; profiles come next.
 
 ## Set up
 You need Node.js 24, [pnpm](https://pnpm.io/installation) 11 and Docker.
@@ -17,7 +17,11 @@ pnpm dev           # API on http://localhost:3000
 ```
 Check it: `curl http://localhost:3000/health/ready` returns `"status":"ok"`. API documentation is at http://localhost:3000/docs.
 
-In a second terminal, run `pnpm mobile` and open the app in an iOS simulator, Android emulator or Expo Go. It shows whether it can reach the API. On Android or a real phone, first set `EXPO_PUBLIC_API_URL` to your computer's Wi-Fi address, as described in `apps/mobile/.env.example`.
+In a second terminal, run `pnpm mobile` and open the app in an iOS simulator, Android emulator or Expo Go. On Android or a real phone, first set `EXPO_PUBLIC_API_URL` to your computer's Wi-Fi address, as described in `apps/mobile/.env.example`.
+
+**To sign in,** enter any valid Indian mobile number. No SMS is sent: the API terminal prints `Sign-in code for number ending 3210: 123456`. "Connection check" on the welcome screen shows whether the app can reach the API.
+
+**After pulling changes,** compare `apps/api/.env` with `.env.example`. The API names any missing setting when it starts.
 
 ## Commands
 | Command | Does |
@@ -43,7 +47,7 @@ In a second terminal, run `pnpm mobile` and open the app in an iOS simulator, An
 | `qa` | Testing before release | Pull requests from `dev` |
 | `dev` | Finished work, integrated | Pull requests from feature branches |
 
-Start work from `dev` on a branch such as `milestone-1.4-otp`. Changes move `dev` → `qa` → `main`, and CI must pass at each step. Use merge commits between these three branches, not squash, so their histories stay aligned. Nothing deploys automatically yet.
+Start work from `dev` on a branch such as `milestone-2.1-profile`. Changes move `dev` → `qa` → `main`, and CI must pass at each step. Use merge commits between these three branches, not squash, so their histories stay aligned. Nothing deploys automatically yet.
 
 An urgent production fix branches from `main`, then is merged back into `qa` and `dev`.
 

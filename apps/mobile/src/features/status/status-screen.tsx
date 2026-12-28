@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { spacing, useTheme } from '@/theme';
 import { fetchReadiness } from './fetch-readiness';
 
-/** Development screen proving the app, contracts and API work together. Replaced in 1.5. */
+/** Development screen proving the app, contracts and API work together. Shown in development only. */
 export function StatusScreen() {
   const theme = useTheme();
   const { data, isError, isFetching, refetch } = useQuery({

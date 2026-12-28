@@ -1,5 +1,5 @@
 import { type DynamicModule, Module, type ModuleMetadata } from '@nestjs/common';
-import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import type { DestinationStream } from 'pino';
 import { ContractInterceptor } from './common/http/contract.interceptor.js';
 import { ErrorFilter } from './common/http/error.filter.js';
@@ -8,6 +8,9 @@ import { ConfigModule } from './config/config.module.js';
 import type { Env } from './config/env.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { AuthGuard } from './modules/auth/auth.guard.js';
+import { UsersModule } from './modules/users/users.module.js';
 import { RedisModule } from './redis/redis.module.js';
 
 export interface AppOverrides {
@@ -27,11 +30,14 @@ export class AppModule {
         loggingModule(env, overrides.logStream),
         DatabaseModule,
         RedisModule,
+        AuthModule,
+        UsersModule,
         ...(overrides.imports ?? []),
       ],
       controllers: [HealthController],
       providers: [
         { provide: APP_FILTER, useClass: ErrorFilter },
+        { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_INTERCEPTOR, useClass: ContractInterceptor },
       ],
     };

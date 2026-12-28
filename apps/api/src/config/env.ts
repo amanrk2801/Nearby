@@ -11,10 +11,26 @@ export const envSchema = z
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
     REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+    /** Number of proxies in front of the API. Wrong values let clients fake their IP address. */
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+    /** Signs tokens and codes. Changing it signs everyone out. */
+    AUTH_SECRET: z.string().min(32),
+    /** Keys the stored hash of phone numbers. Changing it breaks recognition of banned numbers. */
+    PHONE_HASH_KEY: z.string().min(32),
+    /** How codes are delivered. A real SMS provider is added once DLT registration is complete. */
+    OTP_SENDER: z.enum(['development']),
+    OTP_MAX_PER_PHONE_PER_DAY: z.coerce.number().int().min(1).default(5),
+    /** Ceiling on codes sent by the whole service, limiting the cost of SMS fraud. */
+    OTP_MAX_PER_DAY: z.coerce.number().int().min(1).default(1_000),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') return;
-    for (const key of ['DATABASE_URL', 'REDIS_URL'] as const) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['OTP_SENDER'],
+      message: 'the development sender cannot be used in production',
+    });
+    for (const key of ['DATABASE_URL', 'REDIS_URL', 'AUTH_SECRET', 'PHONE_HASH_KEY'] as const) {
       if (env[key].includes(LOCAL_PASSWORD)) {
         ctx.addIssue({
           code: 'custom',
