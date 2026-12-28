@@ -37,7 +37,7 @@ Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`
 | swipes | Like and pass | discovery, matches |
 | matches | Match, unmatch | – |
 | chat | Conversations, messages, socket gateway | matches |
-| blocks / reports | Block, report | matches, chat |
+| safety | Block, report, evidence | matches, chat |
 | moderation | Queue, actions, verification results | reports, users |
 | notifications | Push, in-app list | – |
 | subscriptions | Entitlements (later) | – |
@@ -69,8 +69,7 @@ Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`
 | `GET /v1/nearby/session` · `DELETE /v1/nearby/session` | Status · stop |
 | `POST /v1/nearby/deck` | Next cards (POST because it records them as served) |
 | `POST /v1/swipes` | `{ targetId, direction }` returning `{ match: Match or null }` |
-| `GET /v1/matches` · `DELETE /v1/matches/:id` | List · unmatch |
-| `GET /v1/conversations` | List with unread counts |
+| `GET /v1/matches` · `GET /v1/matches/:id/profile` · `DELETE /v1/matches/:id` | List · full profile · unmatch |
 | `GET /v1/conversations/:id/messages?beforeSeq=&afterSeq=` | History · catch up after reconnect |
 | `POST /v1/conversations/:id/messages` | Send without a socket |
 | `POST /v1/blocks` · `DELETE /v1/blocks/:userId` · `GET /v1/blocks` | Block controls |

@@ -1,10 +1,11 @@
 import type { Card, NearbySession } from '@nearby/contracts';
 import { isCellCentre } from '@nearby/geo';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as Location from 'expo-location';
-import { AppState } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import * as api from '@/services/api';
+import { answered } from './deck';
 import { timeLeft } from './labels';
 import { NearbyScreen } from './nearby-screen';
 
@@ -13,6 +14,11 @@ jest.mock('@/services/api', () => ({
   ...jest.requireActual<object>('@/services/api'),
   request: jest.fn(),
   publicRequest: jest.fn(),
+}));
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, back: jest.fn() }) }));
+// Its gestures need a native view. The buttons send the same answers.
+jest.mock('./swipe-card', () => ({
+  SwipeCard: jest.requireActual<{ PersonCard: unknown }>('./person-card').PersonCard,
 }));
 jest.mock('expo-image', () => ({ Image: () => null }));
 jest.mock('expo-location', () => ({
@@ -23,6 +29,7 @@ jest.mock('expo-location', () => ({
   getLastKnownPositionAsync: jest.fn(),
   getCurrentPositionAsync: jest.fn(),
 }));
+const mockPush = jest.fn();
 const request = jest.mocked(api.request);
 const location = jest.mocked(Location);
 
@@ -53,6 +60,7 @@ const permission = (granted: boolean, accuracy = 'fine') =>
 
 beforeEach(() => {
   jest.resetAllMocks();
+  answered.clear();
   jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() });
   [status, session, consents, deck] = ['active', null, ['location_discovery'], []];
   location.getForegroundPermissionsAsync.mockResolvedValue(permission(true));
@@ -160,6 +168,73 @@ it('shows people with a rough distance only', async () => {
   expect(await screen.findByText('Ravi, 27')).toBeOnTheScreen();
   expect(screen.getByText('Walking distance · Friendship')).toBeOnTheScreen();
   expect(screen.getByText('You both like Chai')).toBeOnTheScreen();
+});
+
+describe('answering a card', () => {
+  const RAVI = person('a', 'Ravi');
+  const answerTo = (swipe: () => Promise<unknown>) => {
+    session = SESSION;
+    deck = [RAVI, person('b', 'Kiran')];
+    const others = request.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+    request.mockImplementation((path, options) => {
+      if (path !== '/v1/swipes') return others(path, options);
+      deck = [];
+      return swipe();
+    });
+  };
+  const swipes = () => request.mock.calls.filter(([path]) => path === '/v1/swipes');
+
+  it('moves on at once, and celebrates a match', async () => {
+    answerTo(() =>
+      Promise.resolve({
+        match: {
+          id: 'm',
+          conversationId: 'c',
+          sharedIntents: [],
+          person: { ...RAVI, photo: null },
+        },
+      }),
+    );
+    await show();
+    await press('Like');
+    expect(await screen.findByText('You and Ravi like each other')).toBeOnTheScreen();
+    expect(swipes()[0]?.[1]?.body).toEqual({ targetId: 'a', direction: 'like' });
+    await press('Keep looking');
+    expect(await screen.findByText('Kiran, 27')).toBeOnTheScreen();
+  });
+
+  it('brings the card back when the answer could not be sent', async () => {
+    answerTo(() => Promise.reject(new api.ApiError('NETWORK', 'No connection')));
+    await show();
+    await press('Pass');
+    expect(await screen.findByText('No connection')).toBeOnTheScreen();
+    expect(screen.getByText('Ravi, 27')).toBeOnTheScreen();
+  });
+
+  it('drops the card quietly when the person has gone', async () => {
+    answerTo(() => Promise.reject(new api.ApiError('NOT_FOUND', 'Gone')));
+    await show();
+    await press('Like');
+    expect(await screen.findByText('Kiran, 27')).toBeOnTheScreen();
+    expect(screen.queryByText('Gone')).toBeNull();
+  });
+
+  it('blocks from the card after asking', async () => {
+    answerTo(() => Promise.resolve());
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation();
+    const choose = (text: string) =>
+      act(async () => {
+        alert.mock.lastCall?.[2]?.find((button) => button.text === text)?.onPress?.();
+        await Promise.resolve();
+      });
+    await show();
+    await press('Block or report');
+    await choose('Block');
+    expect(request).not.toHaveBeenCalledWith('/v1/blocks', expect.anything());
+    await choose('Block');
+    expect(await screen.findByText('Kiran, 27')).toBeOnTheScreen();
+    expect(request).toHaveBeenCalledWith('/v1/blocks', { method: 'POST', body: { userId: 'a' } });
+  });
 });
 
 it.each([
