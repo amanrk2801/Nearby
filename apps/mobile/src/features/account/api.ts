@@ -1,9 +1,14 @@
 import {
   type ConsentPurpose,
+  type Preferences,
   consentNoticeSchema,
   consentsSchema,
+  deletionSchema,
+  interestsSchema,
   meSchema,
   myProfileSchema,
+  otpRequestedSchema,
+  preferencesSchema,
   type ProfileInput,
 } from '@nearby/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -59,6 +64,56 @@ export const useSaveProfile = () =>
   useAccountChange((body: ProfileInput) =>
     request('/v1/me/profile', { method: 'PUT', body, response: myProfileSchema }),
   );
+
+export const useInterestCatalogue = () =>
+  useQuery({
+    queryKey: ['interest-catalogue'],
+    queryFn: ({ signal }) => request('/v1/interests', { response: interestsSchema, signal }),
+  });
+
+export const useMyInterests = () =>
+  useQuery({
+    queryKey: ['interests'],
+    queryFn: ({ signal }) => request('/v1/me/interests', { response: interestsSchema, signal }),
+  });
+
+export const useSaveInterests = () =>
+  useAccountChange((ids: number[]) =>
+    request('/v1/me/interests', { method: 'PUT', body: { ids }, response: interestsSchema }),
+  );
+
+export const usePreferences = () =>
+  useQuery({
+    queryKey: ['preferences'],
+    queryFn: ({ signal }) => request('/v1/me/preferences', { response: preferencesSchema, signal }),
+  });
+
+export const useSavePreferences = () =>
+  useAccountChange((body: Preferences) =>
+    request('/v1/me/preferences', { method: 'PUT', body, response: preferencesSchema }),
+  );
+
+export const useSendDeletionCode = () =>
+  useMutation({
+    mutationFn: () =>
+      request('/v1/me/deletion/code', { method: 'POST', response: otpRequestedSchema }),
+  });
+
+/** The API signs out every device, so this phone does too. */
+export const useDeleteAccount = () =>
+  useMutation({
+    mutationFn: async (code: string) => {
+      await request('/v1/me/deletion', {
+        method: 'POST',
+        body: { code },
+        response: deletionSchema,
+      });
+      await endSession();
+    },
+  });
+
+export const useKeepAccount = () =>
+  useAccountChange(() => request('/v1/me/deletion', { method: 'DELETE' }));
 
 export const useSignOut = () =>
   useMutation({

@@ -19,7 +19,8 @@ const id = () =>
 export const users = pgTable('users', {
   id: id(),
   phoneE164: text('phone_e164').unique(),
-  phoneHmac: bytea('phone_hmac').notNull(),
+  /** Null only once the account is deleted. */
+  phoneHmac: bytea('phone_hmac'),
   birthDate: date('birth_date'),
   ageRefusedAt: timestamp('age_refused_at', { withTimezone: true }),
   status: userStatus().notNull().default('onboarding'),
@@ -52,4 +53,19 @@ export const consents = pgTable('consents', {
   noticeVersion: text('notice_version').notNull(),
   grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
   withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
+});
+
+/** The three stages are explained in docs/architecture/security-privacy.md. */
+export const deletionRequests = pgTable('deletion_requests', {
+  id: id(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id),
+  requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
+  executeAfter: timestamp('execute_after', { withTimezone: true }).notNull(),
+  cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+  retentionHandledAt: timestamp('retention_handled_at', { withTimezone: true }),
+  contentErasedAt: timestamp('content_erased_at', { withTimezone: true }),
+  personalDataErasedAt: timestamp('personal_data_erased_at', { withTimezone: true }),
+  policyVersion: text('policy_version'),
 });

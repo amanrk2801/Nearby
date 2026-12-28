@@ -10,6 +10,9 @@ import { REDIS } from '../../redis/redis.module.js';
 import { deriveKey } from './keys.js';
 import { OtpSender } from './otp-sender.js';
 
+/** A code sent for one purpose is useless for another. */
+export type OtpPurpose = 'sign-in' | 'delete-account' | 'export-data';
+
 const EXPIRES_IN_SECONDS = 300;
 const RESEND_AFTER_SECONDS = 30;
 const MAX_ATTEMPTS = 5;
@@ -48,7 +51,7 @@ export class OtpService {
     this.key = deriveKey(env.AUTH_SECRET, 'otp');
   }
 
-  async request(phone: string, ip: string) {
+  async request(phone: string, ip: string, purpose: OtpPurpose = 'sign-in') {
     const id = this.hash(phone);
     await this.limiter.consume([
       { key: `otp:resend:${id}`, max: 1, windowSeconds: RESEND_AFTER_SECONDS },
@@ -58,7 +61,7 @@ export class OtpService {
     ]);
 
     const code = String(randomInt(10 ** OTP_LENGTH)).padStart(OTP_LENGTH, '0');
-    const key = `otp:${id}`;
+    const key = this.codeKey(phone, purpose);
     // Replaces any earlier code and its attempt count.
     await this.redis
       .multi()
@@ -77,20 +80,29 @@ export class OtpService {
   }
 
   /** Resolves when the code is right; throws otherwise. */
-  async verify(phone: string, code: string, ip: string): Promise<void> {
+  async verify(
+    phone: string,
+    code: string,
+    ip: string,
+    purpose: OtpPurpose = 'sign-in',
+  ): Promise<void> {
     await this.limiter.consume([
       { key: `otp:try:${this.hash(ip)}`, max: ATTEMPTS_PER_IP_PER_HOUR, windowSeconds: HOUR },
     ]);
     const result = await this.redis.eval(
       VERIFY_SCRIPT,
       1,
-      `otp:${this.hash(phone)}`,
+      this.codeKey(phone, purpose),
       this.hash(`${phone}:${code}`),
       MAX_ATTEMPTS,
     );
     if (result === 'ok') return;
     if (result === 'incorrect') throw new AppError('OTP_INCORRECT', 'That code is not right');
     throw new AppError('OTP_EXPIRED', 'That code has expired. Request a new one');
+  }
+
+  private codeKey(phone: string, purpose: OtpPurpose): string {
+    return purpose === 'sign-in' ? `otp:${this.hash(phone)}` : `otp:${purpose}:${this.hash(phone)}`;
   }
 
   /** Redis holds only keyed hashes: never a phone number, IP address or code. */

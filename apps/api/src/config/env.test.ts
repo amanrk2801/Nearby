@@ -42,4 +42,8 @@ describe('parseEnv', () => {
   it('refuses a draft consent notice in production', () => {
     expect(() => parseEnv({ ...valid, NODE_ENV: 'production' })).toThrow(/consent notice/);
   });
+
+  it('refuses draft policies in production', () => {
+    expect(() => parseEnv({ ...valid, NODE_ENV: 'production' })).toThrow(/account deletion/);
+  });
 });

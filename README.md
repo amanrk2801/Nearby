@@ -2,7 +2,7 @@
 
 Real-time nearby social discovery for adults: dating, friendship and conversation. Design and decisions are in [docs/](docs/README.md).
 
-**State:** foundation and accounts (milestones 1.1 to 2.2). You can sign in and create a profile with photos; interests and preferences come next.
+**State:** foundation and accounts (milestones 1.1 to 2.4). You can sign in, complete a profile, edit it and delete the account; Nearby Mode comes next.
 
 ## Set up
 You need Node.js 24, [pnpm](https://pnpm.io/installation) 11 and Docker.
@@ -29,7 +29,7 @@ In a second terminal, run `pnpm mobile` and open the app in an iOS simulator, An
 | Command | Does |
 |---|---|
 | `pnpm check` | Everything CI's first job runs: lint, types, unit tests, build, formatting |
-| `pnpm test:integration` | Tests against real PostGIS and Redis. **Empties the `nearby_test` database**, never `nearby` |
+| `pnpm test:integration` | Tests against real PostGIS and Redis. Recreates the `nearby_test_1` to `_4` databases, never `nearby` |
 | `pnpm photos:approve` | Approve all waiting photos. Local development only |
 | `pnpm format` | Format all files |
 | `pnpm infra:down` | Stop the containers and keep the data |

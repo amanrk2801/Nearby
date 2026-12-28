@@ -4,9 +4,13 @@ import { loggingModule } from './common/logging/logging.module.js';
 import { ConfigModule } from './config/config.module.js';
 import type { Env } from './config/env.js';
 import { DatabaseModule } from './database/database.module.js';
+import { Housekeeping } from './maintenance/housekeeping.js';
+import { MaintenanceWorker } from './maintenance/maintenance-worker.js';
+import { AccountEraser } from './modules/deletion/account-eraser.js';
 import { PhotoProcessor } from './modules/media/photo-processor.js';
 import { PhotoQueue } from './modules/media/photo-queue.js';
 import { PhotoWorker } from './modules/media/photo-worker.js';
+import { AccountStatusService } from './modules/users/account-status.service.js';
 import { RedisModule } from './redis/redis.module.js';
 import { StorageModule } from './storage/storage.module.js';
 
@@ -23,7 +27,15 @@ export class WorkerModule {
         RedisModule,
         StorageModule,
       ],
-      providers: [PhotoQueue, PhotoProcessor, PhotoWorker],
+      providers: [
+        AccountStatusService,
+        PhotoQueue,
+        PhotoProcessor,
+        PhotoWorker,
+        AccountEraser,
+        Housekeeping,
+        MaintenanceWorker,
+      ],
     };
   }
 }

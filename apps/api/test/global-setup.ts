@@ -1,28 +1,34 @@
 import { Client } from 'pg';
 import { runMigrations } from '../src/database/migrate.js';
-import { OWNER_URL } from './env.js';
+import { ownerUrl, SUPERUSER_URL, TEST_WORKERS, testDatabase } from './env.js';
 
-/** Empties the test database, then migrates it from zero, exactly like a first deployment. */
+/** Recreates one database per test worker, and migrates each from zero like a first deployment. */
 export default async function setup(): Promise<void> {
-  const client = new Client({ connectionString: OWNER_URL });
+  const admin = new Client({ connectionString: SUPERUSER_URL });
+  await admin.connect();
+  const workers = Array.from({ length: TEST_WORKERS }, (_, i) => i + 1);
+  for (const worker of workers) {
+    const name = testDatabase(worker);
+    await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+    await admin.query(`CREATE DATABASE ${name} OWNER nearby_owner`);
+  }
+  await admin.end();
+  await Promise.all(workers.map(prepare));
+}
+
+/** The same preparation as infrastructure/docker/postgres/20-nearby.sql. */
+async function prepare(worker: number): Promise<void> {
+  const url = new URL(SUPERUSER_URL);
+  url.pathname = testDatabase(worker);
+  const client = new Client({ connectionString: url.href });
   await client.connect();
   await client.query(`
-    DROP SCHEMA IF EXISTS drizzle CASCADE;
-    DO $$ DECLARE r record; BEGIN
-      FOR r IN SELECT c.oid::regclass AS name FROM pg_class c
-               WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace
-                 AND c.relowner = 'nearby_owner'::regrole LOOP
-        EXECUTE format('DROP TABLE %s CASCADE', r.name);
-      END LOOP;
-      FOR r IN SELECT t.oid::regtype AS name FROM pg_type t
-               WHERE t.typtype = 'e' AND t.typowner = 'nearby_owner'::regrole LOOP
-        EXECUTE format('DROP TYPE %s CASCADE', r.name);
-      END LOOP;
-      FOR r IN SELECT p.oid::regprocedure AS name FROM pg_proc p
-               WHERE p.proowner = 'nearby_owner'::regrole LOOP
-        EXECUTE format('DROP FUNCTION %s CASCADE', r.name);
-      END LOOP;
-    END $$;`);
+    CREATE EXTENSION IF NOT EXISTS postgis;
+    ALTER SCHEMA public OWNER TO nearby_owner;
+    ALTER DEFAULT PRIVILEGES FOR ROLE nearby_owner IN SCHEMA public
+      GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO nearby_app;
+    ALTER DEFAULT PRIVILEGES FOR ROLE nearby_owner IN SCHEMA public
+      GRANT USAGE, SELECT ON SEQUENCES TO nearby_app;`);
   await client.end();
-  await runMigrations(OWNER_URL);
+  await runMigrations(ownerUrl(worker));
 }

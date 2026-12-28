@@ -4,6 +4,7 @@ import { ConfigModule } from '../config/config.module.js';
 import { loadEnvFile, parseEnv } from '../config/env.js';
 import { DB, type Database, DatabaseModule } from '../database/database.module.js';
 import { staffUsers } from '../database/schema/index.js';
+import { AccountStatusService } from '../modules/users/account-status.service.js';
 import { PhotoReviewService } from '../modules/media/photo-review.service.js';
 
 // Stands in for the moderator's screen until milestone 6.1. Approves every waiting photo, so it
@@ -14,7 +15,7 @@ if (env.NODE_ENV !== 'development') throw new Error('This command is for local d
 
 @Module({
   imports: [ConfigModule.forRoot(env), DatabaseModule],
-  providers: [PhotoReviewService],
+  providers: [AccountStatusService, PhotoReviewService],
 })
 class ReviewModule {}
 

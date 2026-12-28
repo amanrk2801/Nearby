@@ -54,14 +54,15 @@ Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`
 | `GET /v1/me` | Account state, and the onboarding steps still to do |
 | `POST /v1/me/birth-date` | Set once; under-18s are refused |
 | `GET /v1/me/profile` · `PUT /v1/me/profile` | Own profile · create or replace |
-| `PUT /v1/me/preferences` · `PUT /v1/me/interests` | Preferences · interests |
+| `GET` and `PUT /v1/me/preferences` · `GET` and `PUT /v1/me/interests` | Who I want to meet · my interests |
 | `GET /v1/me/photos` | Own photos with their state, and short-lived links |
 | `POST /v1/me/photos/uploads` | Get a signed link to upload to |
 | `POST /v1/me/photos/:id/complete` · `PUT /v1/me/photos/order` · `DELETE /v1/me/photos/:id` | Finish · reorder · remove |
 | `GET /v1/consent-notice` | The current notice and its version |
 | `GET /v1/me/consents` · `POST /v1/me/consents` · `DELETE /v1/me/consents/:purpose` | List · grant · withdraw |
 | `POST /v1/me/verifications` | Start selfie check |
-| `POST /v1/me/export` · `POST /v1/me/deletion` · `DELETE /v1/me/deletion` | Copy my data · delete · cancel during grace period |
+| `POST /v1/me/deletion/code` · `POST /v1/me/deletion` · `DELETE /v1/me/deletion` | Send a code · delete · cancel during grace period |
+| `POST /v1/me/export` | Copy my data |
 | `GET /v1/interests` | Interest catalogue |
 | `PUT /v1/nearby/session` | Start or change Nearby Mode |
 | `PATCH /v1/nearby/session/cell` | Update cell |

@@ -1,12 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull } from 'drizzle-orm';
 import { DB, type Database } from '../../database/database.module.js';
 import { moderationActions, userPhotos } from '../../database/schema/index.js';
+import { AccountStatusService } from '../users/account-status.service.js';
 
 /** Decisions about photos by staff. The review screen that uses this arrives in milestone 6.1. */
 @Injectable()
 export class PhotoReviewService {
-  constructor(@Inject(DB) private readonly db: Database) {}
+  constructor(
+    @Inject(DB) private readonly db: Database,
+    private readonly status: AccountStatusService,
+  ) {}
 
   waiting() {
     return this.db
@@ -17,8 +21,8 @@ export class PhotoReviewService {
   }
 
   /** False when the photo is gone, not processed yet, or already decided. */
-  decide(photoId: string, decision: 'approve' | 'reject', staffId: string): Promise<boolean> {
-    return this.db.transaction(async (tx) => {
+  async decide(photoId: string, decision: 'approve' | 'reject', staffId: string): Promise<boolean> {
+    const userId = await this.db.transaction(async (tx) => {
       const [photo] = await tx
         .update(userPhotos)
         .set(
@@ -34,14 +38,17 @@ export class PhotoReviewService {
           ),
         )
         .returning({ userId: userPhotos.userId });
-      if (!photo) return false;
+      if (!photo) return null;
       await tx.insert(moderationActions).values({
         staffId,
         subjectId: photo.userId,
         action: `${decision}_photo`,
-        reason: sql`${`photo ${photoId}`}`,
+        reason: `photo ${photoId}`,
       });
-      return true;
+      return photo.userId;
     });
+    // The first approved photo is what makes a complete account visible.
+    if (userId) await this.status.refresh(userId);
+    return userId !== null;
   }
 }

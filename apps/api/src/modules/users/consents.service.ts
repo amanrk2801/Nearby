@@ -4,11 +4,15 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { AppError } from '../../common/http/app-error.js';
 import { DB, type Database } from '../../database/database.module.js';
 import { consents } from '../../database/schema/index.js';
+import { AccountStatusService } from './account-status.service.js';
 import { CONSENT_NOTICE } from './consent-notice.js';
 
 @Injectable()
 export class ConsentsService {
-  constructor(@Inject(DB) private readonly db: Database) {}
+  constructor(
+    @Inject(DB) private readonly db: Database,
+    private readonly status: AccountStatusService,
+  ) {}
 
   async list(userId: string) {
     const rows = await this.db
@@ -28,14 +32,16 @@ export class ConsentsService {
       throw new AppError('CONFLICT', 'This notice has changed. Read the new one to continue');
     }
     await this.db.insert(consents).values({ userId, purpose, noticeVersion }).onConflictDoNothing();
+    await this.status.refresh(userId);
   }
 
-  /** The record stays, marked as withdrawn. */
+  /** The record stays, marked as withdrawn. Without it the account is hidden at once. */
   async withdraw(userId: string, purpose: ConsentPurpose): Promise<void> {
     await this.db
       .update(consents)
       .set({ withdrawnAt: sql`now()` })
       .where(this.live(userId, purpose));
+    await this.status.refresh(userId);
   }
 
   async has(userId: string, purpose: ConsentPurpose): Promise<boolean> {

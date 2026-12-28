@@ -2,24 +2,33 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   BIO_MAX,
   type Gender,
+  type MyProfile,
   NAME_MAX,
   OCCUPATION_MAX,
   type ProfileInput,
   profileInputSchema,
 } from '@nearby/contracts';
+import type { ComponentType } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { StyleSheet, Switch, View } from 'react-native';
 import type { z } from 'zod';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Choice } from '@/components/choice';
+import type { PageProps } from '@/components/page';
 import { TextField } from '@/components/text-field';
 import { spacing, useTheme } from '@/theme';
 import { useSaveProfile } from './api';
 import { GENDERS } from './genders';
-import { Step } from './step';
 
-export function ProfileStep() {
+interface Props {
+  frame: ComponentType<PageProps>;
+  profile?: MyProfile;
+  onSaved?: () => void;
+}
+
+/** Creates or edits the profile, inside an onboarding step or a page. */
+export function ProfileForm({ frame: Frame, profile, onSaved }: Props) {
   const theme = useTheme();
   const save = useSaveProfile();
   const { control, handleSubmit, formState } = useForm<
@@ -28,16 +37,20 @@ export function ProfileStep() {
     ProfileInput
   >({
     resolver: zodResolver(profileInputSchema),
-    defaultValues: { displayName: '', bio: '', occupation: '', showOccupation: true },
+    defaultValues: profile ?? {
+      displayName: '',
+      bio: '',
+      occupation: '',
+      showOccupation: true,
+    },
   });
   const { errors } = formState;
   const submit = handleSubmit((values) => {
-    save.mutate(values);
+    save.mutate(values, { onSuccess: onSaved });
   });
 
   return (
-    <Step
-      step="profile"
+    <Frame
       title="About you"
       error={save.error}
       action={<Button label="Save profile" busy={save.isPending} onPress={() => void submit()} />}
@@ -117,7 +130,7 @@ export function ProfileStep() {
           </View>
         )}
       />
-    </Step>
+    </Frame>
   );
 }
 

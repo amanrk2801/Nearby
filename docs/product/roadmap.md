@@ -37,5 +37,7 @@ Tracked in [launch-dependencies.md](launch-dependencies.md).
 | 1.4 OTP and token rotation | Built, awaiting review. Real SMS waits for D2 and D3 |
 | 1.5 App shell, theme, sign-in | Built, awaiting review. Checked on an Android emulator; the phase exit test still needs real Android and iOS devices |
 | 2.1 Profile, DOB gate, consent | Done. The consent text is a draft until L2 and L5 are confirmed |
-| 2.2 Photo upload, re-encoding, moderation status | Built, awaiting review. Approval is a developer command until 6.1 |
-| 2.3 Interests and preferences | Next |
+| 2.2 Photo upload, re-encoding, moderation status | Done. Approval is a developer command until 6.1 |
+| 2.3 Interests and preferences | Done |
+| 2.4 Edit profile, delete account | Done. Retention stage waits for L4 |
+| 3.1 to 3.4 Nearby | Next |

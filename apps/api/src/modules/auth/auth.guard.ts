@@ -76,3 +76,10 @@ export const CurrentAuth = createParamDecorator((_: unknown, context: ExecutionC
   if (!auth) throw new Error('CurrentAuth used on a public endpoint');
   return auth;
 });
+
+/** Suspended accounts can read and remove their data, but not change what others would see. */
+export function requireGoodStanding(auth: Auth): void {
+  if (auth.status === 'suspended') {
+    throw new AppError('FORBIDDEN', 'Your account is suspended, so you cannot change this');
+  }
+}
