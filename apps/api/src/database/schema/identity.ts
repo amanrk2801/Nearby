@@ -23,6 +23,8 @@ export const users = pgTable('users', {
   phoneHmac: bytea('phone_hmac'),
   birthDate: date('birth_date'),
   ageRefusedAt: timestamp('age_refused_at', { withTimezone: true }),
+  /** Hidden until a moderator has looked at an urgent report. */
+  reviewHoldAt: timestamp('review_hold_at', { withTimezone: true }),
   status: userStatus().notNull().default('onboarding'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

@@ -120,6 +120,8 @@ export class PhotosService {
         await tx.update(userPhotos).set({ position }).where(eq(userPhotos.id, id));
       }
     });
+    // The first photo decides about the verified badge.
+    await this.status.refresh(userId);
   }
 
   /** The row goes now. A database trigger queues the files, which the worker then erases. */

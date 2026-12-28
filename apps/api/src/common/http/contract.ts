@@ -18,8 +18,9 @@ export interface Contract {
    * - public: anyone
    * - signed-in: any account that is not banned or deleted, including one still onboarding
    * - active: a complete account in good standing
+   * - staff: a moderator or admin, signed in through the company's identity provider
    */
-  access: 'public' | 'signed-in' | 'active';
+  access: 'public' | 'signed-in' | 'active' | 'staff';
   /** Success status, 200 unless given. */
   status?: number;
   params?: z.ZodObject;

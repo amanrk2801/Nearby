@@ -2,7 +2,7 @@
 
 Real-time nearby social discovery for adults: dating, friendship and conversation. Design and decisions are in [docs/](docs/README.md).
 
-**State:** milestones 1.1 to 5.4. You can sign in, complete a profile, switch Nearby Mode on, like people close by, match, chat, and block or report someone. Staff tools and verification come next.
+**State:** milestones 1.1 to 6.4. You can sign in, complete a profile, switch Nearby Mode on, like people close by, match, chat, get verified, and block or report someone. Staff handle reports and photos in their own web app. Launch work comes next.
 
 ## Set up
 You need Node.js 24, [pnpm](https://pnpm.io/installation) 11 and Docker.
@@ -21,7 +21,9 @@ In a second terminal, run `pnpm mobile` and open the app in an iOS simulator, An
 
 **To sign in,** enter any valid Indian mobile number. No SMS is sent: the API terminal prints `Sign-in code for number ending 3210: 123456`. "Connection check" on the welcome screen shows whether the app can reach the API.
 
-**Photos** go from the phone straight to storage. On Android or a real phone, set `S3_PUBLIC_ENDPOINT` in `apps/api/.env` to your computer's Wi-Fi address with port 7070. Storage is therefore open to your Wi-Fi network, with the password in this repository: use test photos only. New photos stay "In review" until you run `pnpm photos:approve`.
+**Photos** go from the phone straight to storage. On Android or a real phone, set `S3_PUBLIC_ENDPOINT` in `apps/api/.env` to your computer's Wi-Fi address with port 7070. Storage is therefore open to your Wi-Fi network, with the password in this repository: use test photos only. New photos stay "In review" until you approve them in the staff app or run `pnpm photos:approve`.
+
+**Staff app.** `pnpm staff:add you@example.com admin` makes a staff account and prints a token for 12 hours, on a developer's machine only. Then run `pnpm admin`, open http://localhost:5180 and paste the token. How to decide reports is in [docs/operations/moderation.md](docs/operations/moderation.md).
 
 **After pulling changes,** run `pnpm install`, `pnpm infra:up` and `pnpm db:migrate`, then compare `apps/api/.env` with `.env.example`. The API names any missing setting when it starts.
 
@@ -31,6 +33,8 @@ In a second terminal, run `pnpm mobile` and open the app in an iOS simulator, An
 | `pnpm check` | Everything CI's first job runs: lint, types, unit tests, build, formatting |
 | `pnpm test:integration` | Tests against real PostGIS and Redis. Recreates the `nearby_test_1` to `_4` databases, never `nearby` |
 | `pnpm photos:approve` | Approve all waiting photos. Local development only |
+| `pnpm admin` | Staff app on http://localhost:5180. Needs `pnpm dev` running |
+| `pnpm staff:add <email> <moderator or admin>` | Add a staff account or change its role |
 | `pnpm format` | Format all files |
 | `pnpm infra:down` | Stop the containers and keep the data |
 
@@ -39,6 +43,7 @@ In a second terminal, run `pnpm mobile` and open the app in an iOS simulator, An
 |---|---|
 | `apps/api` | NestJS API and SQL migrations |
 | `apps/mobile` | Expo app: routes in `app/`, everything else in `src/` |
+| `apps/admin` | Staff web app: reports, photos, flagged accounts |
 | `packages/geo` | Grid that hides exact positions, shared by API and app |
 | `packages/contracts` | Zod schemas shared by API and app |
 | `packages/config` | Shared TypeScript and ESLint settings |

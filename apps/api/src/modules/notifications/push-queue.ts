@@ -1,10 +1,11 @@
 import { Inject, Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
+import type { NotificationType } from '@nearby/contracts';
 import { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 import { REDIS } from '../../redis/redis.module.js';
 
 export const PUSH_QUEUE = 'push';
-export type PushKind = 'message' | 'match' | 'nearby_ending' | 'photo_rejected';
+export type PushKind = NotificationType | 'message' | 'nearby_ending';
 /** Ids only. What to write, and whether to send at all, is decided when it is sent. */
 export interface PushJob {
   userId: string;

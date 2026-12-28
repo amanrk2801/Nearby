@@ -23,6 +23,13 @@ export const envSchema = z
     OTP_SENDER: z.enum(['development']),
     /** Firebase is added once its project exists. `none` sends nothing. */
     PUSH_SENDER: z.enum(['none', 'development']).default('none'),
+    /** Who compares a selfie with the photos. A provider is added once one is chosen (D9). */
+    SELFIE_VERIFIER: z.enum(['none', 'development']).default('none'),
+    /** The company's identity provider for staff. Without these nobody can sign in as staff. */
+    STAFF_OIDC_ISSUER: z.url({ protocol: /^https?$/ }).optional(),
+    STAFF_OIDC_AUDIENCE: z.string().min(1).optional(),
+    /** Where the provider publishes its signing keys. */
+    STAFF_OIDC_JWKS_URL: z.url({ protocol: /^https?$/ }).optional(),
     OTP_MAX_PER_PHONE_PER_DAY: z.coerce.number().int().min(1).default(5),
     /** Ceiling on codes sent by the whole service, limiting the cost of SMS fraud. */
     OTP_MAX_PER_DAY: z.coerce.number().int().min(1).default(1_000),
@@ -43,15 +50,33 @@ export const envSchema = z
     S3_SECRET_ACCESS_KEY: z.string().optional(),
   })
   .superRefine((env, ctx) => {
+    const staff = [env.STAFF_OIDC_ISSUER, env.STAFF_OIDC_AUDIENCE, env.STAFF_OIDC_JWKS_URL];
+    if (staff.some(Boolean) && !staff.every(Boolean)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STAFF_OIDC_ISSUER'],
+        message: 'set the issuer, audience and keys address together',
+      });
+    }
     if (env.NODE_ENV !== 'production') return;
     ctx.addIssue({
       code: 'custom',
       path: ['OTP_SENDER'],
       message: 'the development sender cannot be used in production',
     });
+    if (env.SELFIE_VERIFIER === 'development') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SELFIE_VERIFIER'],
+        message: 'the development check approves everyone and cannot be used in production',
+      });
+    }
     const texts = {
       'consent notice': CONSENT_NOTICES.core_service.version,
       'location consent notice': CONSENT_NOTICES.location_discovery.version,
+      ...(env.SELFIE_VERIFIER !== 'none' && {
+        'selfie consent notice': CONSENT_NOTICES.selfie_verification.version,
+      }),
       ...DRAFT_POLICIES,
     };
     for (const [name, version] of Object.entries(texts)) {

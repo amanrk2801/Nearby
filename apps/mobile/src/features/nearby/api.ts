@@ -4,7 +4,7 @@ import {
   type NearbyStart,
   nearbyStatusSchema,
 } from '@nearby/contracts';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { request } from '@/services/api';
 import { clearDeck } from './deck';
 import { locateCell } from './locate';
@@ -36,13 +36,13 @@ export function useStartNearby() {
   });
 }
 
+export async function leaveNearby(queryClient: QueryClient): Promise<void> {
+  await request('/v1/nearby/session', { method: 'DELETE' });
+  queryClient.setQueryData<NearbySession | null>(STATUS, null);
+  clearDeck(queryClient);
+}
+
 export function useStopNearby() {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => request('/v1/nearby/session', { method: 'DELETE' }),
-    onSuccess: () => {
-      queryClient.setQueryData<NearbySession | null>(STATUS, null);
-      clearDeck(queryClient);
-    },
-  });
+  return useMutation({ mutationFn: () => leaveNearby(queryClient) });
 }

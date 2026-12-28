@@ -71,6 +71,10 @@ Deferred, in [deferred-schema.sql](deferred-schema.sql): `venues`, `venue_sessio
 - **An under-18 birth date is never stored**, only `users.age_refused_at`.
 - **`users` rows become scrubbed tombstones on deletion**; this is the only soft delete. Reports and bans still need something to reference.
 - **Two database roles.** `nearby_owner` runs migrations; `nearby_app`, used by the API, can only read and write rows, and cannot alter audit history.
+- **A hold is not a status.** `users.review_hold_at` hides an account while an urgent report waits, and ending it returns the account to where it was.
+- **The verified badge follows the photo.** `user_photos.verified_at` says which photos a selfie was compared with; `user_profiles.verified_at` is what others see.
+- **`user_photos.fingerprint`** is a 64-bit summary for finding copies. The photo cannot be rebuilt from it.
+- **The API cannot make staff.** On `staff_users` it may only tie an account to its identity at the first sign-in.
 - **Closing a chat is atomic.** Sending updates the conversation only `WHERE closed_at IS NULL`, so a message cannot slip in after a block.
 - **Reports copy their evidence**, so unmatching or deleting cannot destroy it.
 

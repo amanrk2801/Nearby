@@ -5,7 +5,7 @@ import { moderationActions, userPhotos } from '../../database/schema/index.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { AccountStatusService } from '../users/account-status.service.js';
 
-/** Decisions about photos by staff. The review screen that uses this arrives in milestone 6.1. */
+/** Decisions about photos by staff. */
 @Injectable()
 export class PhotoReviewService {
   constructor(

@@ -28,6 +28,7 @@ export class AccountStatusService {
             AND (SELECT count(*) FROM user_photos p WHERE p.user_id = u.id
                  AND p.uploaded_at IS NOT NULL AND p.status <> 'rejected') >= ${PHOTOS_MIN}
             AND EXISTS (SELECT 1 FROM user_photos p WHERE p.user_id = u.id AND p.status = 'approved')
+            AND u.review_hold_at IS NULL
             AND NOT EXISTS (SELECT 1 FROM deletion_requests d WHERE d.user_id = u.id
                             AND d.cancelled_at IS NULL)
           ) AS complete
@@ -39,6 +40,12 @@ export class AccountStatusService {
         FROM state
         WHERE u.id = state.id AND u.status IN ('onboarding', 'active')
           AND (u.status = 'active') <> state.complete`);
+      // The badge is about the first photo others see. A new one there needs a new check.
+      await tx.execute(sql`
+        UPDATE user_profiles SET verified_at = NULL
+        WHERE user_id = ${userId} AND verified_at IS NOT NULL AND NOT coalesce(
+          (SELECT p.verified_at IS NOT NULL FROM user_photos p
+           WHERE p.user_id = ${userId} AND p.status = 'approved' ORDER BY p.position LIMIT 1), false)`);
       // Nobody stays visible after losing the right to be.
       await tx.execute(sql`
         DELETE FROM active_sessions s USING users u

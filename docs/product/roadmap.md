@@ -51,4 +51,9 @@ Tracked in [launch-dependencies.md](launch-dependencies.md).
 | 5.2 Sockets, acknowledgements, reconnect | Done. The exit test runs in CI against two API instances |
 | 5.3 Read state and presence | Done |
 | 5.4 Push and preferences | Built up to the sender. Real pushes wait for Firebase (D4, D5) |
-| 6.1 to 6.4 Safety | Next |
+| 6.1 Staff queue | Done. Deadlines stay empty until L7 to L9 are confirmed. Staff single sign-on waits for a provider |
+| 6.2 Selfie verification | Built up to the provider (D9). Without one the app does not offer it |
+| 6.3 Automated checks | Done for copied photos, scams, repeated messages and location scanning. Nudity and age checks need a provider (D9) |
+| 6.4 Home hide zone, data export | Done |
+| Phase 6 exit test | **Open.** The [report](../operations/moderation.md#rehearsal) and [breach](../operations/breach.md#drill) rehearsals need the people who will be on call |
+| 7.1 to 7.5 Launch | Next |

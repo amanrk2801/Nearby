@@ -10,6 +10,7 @@ import { AccountEraser } from './modules/deletion/account-eraser.js';
 import { PhotoProcessor } from './modules/media/photo-processor.js';
 import { PhotoQueue } from './modules/media/photo-queue.js';
 import { PhotoWorker } from './modules/media/photo-worker.js';
+import { RiskService } from './modules/location/risk.service.js';
 import { PushQueue } from './modules/notifications/push-queue.js';
 import {
   DevelopmentPushSender,
@@ -38,6 +39,7 @@ export class WorkerModule {
       ],
       providers: [
         AccountStatusService,
+        RiskService,
         PhotoQueue,
         PhotoProcessor,
         PhotoWorker,

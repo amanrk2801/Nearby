@@ -5,7 +5,9 @@ import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { DB, type Database } from '../../database/database.module.js';
 import { photoErasures, userPhotos } from '../../database/schema/index.js';
 import { StorageService } from '../../storage/storage.service.js';
+import { RiskService } from '../location/risk.service.js';
 import { AccountStatusService } from '../users/account-status.service.js';
+import { SAME_PICTURE_BITS } from './photo-fingerprint.js';
 import { incomingKey, photoKeys } from './photo-keys.js';
 import { PhotoQueue } from './photo-queue.js';
 import { processImage } from './process-image.js';
@@ -22,6 +24,7 @@ export class PhotoProcessor {
     private readonly storage: StorageService,
     private readonly queue: PhotoQueue,
     private readonly status: AccountStatusService,
+    private readonly risk: RiskService,
   ) {}
 
   async process(photoId: string): Promise<void> {
@@ -40,11 +43,15 @@ export class PhotoProcessor {
       ]);
       const saved = await this.db
         .update(userPhotos)
-        .set({ processedAt: sql`now()` })
+        .set({ processedAt: sql`now()`, fingerprint: result.fingerprint })
         .where(and(this.unprocessed(photoId), eq(userPhotos.storageKey, storageKey)))
-        .returning({ id: userPhotos.id });
+        .returning({ userId: userPhotos.userId });
       // The photo was removed, or another run took over, while this one was working.
-      if (saved.length === 0) return this.storage.erase('photos', Object.values(keys));
+      const [photo] = saved;
+      if (!photo) return this.storage.erase('photos', Object.values(keys));
+      if (result.fingerprint !== null && (await this.isCopied(photo.userId, result.fingerprint))) {
+        await this.risk.record(photo.userId, 'duplicate_photo');
+      }
     }
     await this.storage.erase('incoming', [incomingKey(photoId)]);
   }
@@ -96,6 +103,15 @@ export class PhotoProcessor {
       await tx.update(userPhotos).set({ storageKey }).where(eq(userPhotos.id, photoId));
       return storageKey;
     });
+  }
+
+  /** Whether another account uses the same picture. A moderator decides what that means. */
+  private async isCopied(userId: string, fingerprint: bigint): Promise<boolean> {
+    const { rows } = await this.db.execute(sql`
+      SELECT 1 FROM user_photos WHERE user_id <> ${userId} AND fingerprint IS NOT NULL
+        AND bit_count((fingerprint # ${fingerprint.toString()}::bigint)::bit(64)) <= ${SAME_PICTURE_BITS}
+      LIMIT 1`);
+    return rows.length > 0;
   }
 
   private async reject(photoId: string, reason: PhotoRejection): Promise<void> {

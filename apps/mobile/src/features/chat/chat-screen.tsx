@@ -1,5 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import type { Match, Message } from '@nearby/contracts';
+import {
+  EARLY_MESSAGES,
+  type Match,
+  type Message,
+  type RiskyText,
+  riskyText,
+} from '@nearby/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo } from 'react';
@@ -92,13 +98,14 @@ function Conversation({ match }: { match: Match }) {
           inverted
           data={rows}
           keyExtractor={(row) => row.id}
-          renderItem={({ item: { body, mine, day, time, note, outgoing } }) => (
+          renderItem={({ item: { body, mine, day, time, note, warning, outgoing } }) => (
             <Bubble
               body={body}
               mine={mine}
               day={day}
               time={time}
               note={note}
+              warning={warning}
               onPress={
                 outgoing?.refusal
                   ? () => {
@@ -219,7 +226,19 @@ interface RowData {
   day: string | null;
   time: string | null;
   note?: { text: string; problem?: boolean } | undefined;
+  warning?: string | undefined;
   outgoing?: Outgoing;
+}
+
+const ADVICE: Record<RiskyText, string> = {
+  payment: 'Never send money to someone you haven’t met. Report anyone who asks.',
+  link: 'Be careful with links from someone you’ve just met.',
+  phone: 'Keep chatting here until you trust them. You can’t block them in other apps from Nearby.',
+};
+/** Worked out on the phone. What they wrote goes nowhere for this. */
+function adviceOn({ seq, body }: Message): string | undefined {
+  const risk = seq <= EARLY_MESSAGES ? riskyText(body) : null;
+  return risk ? ADVICE[risk] : undefined;
 }
 
 /** Newest first, as an inverted list wants it. */
@@ -240,6 +259,7 @@ function toRows(
       mine: message.senderId !== personId,
       day: before && dayOf(before.createdAt) === day ? null : day,
       time: timeOf(message.createdAt),
+      warning: message.senderId === personId ? adviceOn(message) : undefined,
       note:
         message === lastOfMine && waiting.length === 0
           ? { text: (thread?.otherReadSeq ?? 0) >= message.seq ? 'Read' : 'Sent' }

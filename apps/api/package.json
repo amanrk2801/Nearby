@@ -17,6 +17,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "db:migrate": "node dist/database/migrate.js",
     "photos:approve": "node dist/dev/approve-photos.js",
+    "staff:add": "node dist/staff/add-staff.js",
     "db:new": "drizzle-kit generate --custom"
   },
   "dependencies": {

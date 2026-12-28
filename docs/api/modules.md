@@ -10,7 +10,7 @@ Every handler declares its contract once:
 @ApiContract({ summary: 'Like or pass', access: 'active', body: swipeRequestSchema, response: swipeResponseSchema })
 create(@Body() body: SwipeRequest) { ... }
 ```
-- `access` says who may call it: `public`, `signed-in` (any account that is not banned or deleted) or `active` (finished onboarding, not suspended). It is required, so an endpoint cannot be left open by accident.
+- `access` says who may call it: `public`, `signed-in` (any account that is not banned or deleted), `active` (finished onboarding, not suspended) or `staff` (a staff account, which is separate from app accounts). It is required, so an endpoint cannot be left open by accident.
 - The request is validated against it. Input that is not declared is hidden from the handler.
 - The response is filtered by it, so a private field returned by mistake is removed.
 - The API documentation is generated from it (`/docs`, not served in production).
@@ -23,6 +23,7 @@ Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`
 - Errors: `{ "error": { "code": "NEARBY_INACTIVE", "message": "...", "requestId": "..." } }`, plus `fields` for validation problems. `retryAfterSeconds` is included when waiting helps. The app branches on `code`.
 - Lists: `?cursor=&limit=` returning `{ items, nextCursor }`. Discovery uses the served deck instead.
 - A profile that is blocked, deleted or not visible always returns the same `404`, so its state cannot be probed.
+- Answers are never cached: `Cache-Control: no-store` on everything, because phones and browsers may otherwise keep them on disk.
 - Modules call each other's services, never each other's tables. Events such as `match.created` are emitted after commit.
 
 ## Modules
@@ -38,8 +39,10 @@ Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`
 | matches | Match, unmatch | – |
 | chat | Conversations, messages | matches |
 | realtime | Socket, presence, events between containers | auth, matches |
+| verification | Selfie check, badge | users, media |
+| export | Everything kept about one person | all of them, read only |
 | safety | Block, report, evidence | matches, chat |
-| moderation | Queue, actions, verification results | reports, users |
+| moderation | Staff queue, decisions, what follows from them | reports, users |
 | notifications | Push, in-app list | – |
 | subscriptions | Entitlements (later) | – |
 
@@ -59,12 +62,12 @@ Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`
 | `GET /v1/me/photos` | Own photos with their state, and short-lived links |
 | `POST /v1/me/photos/uploads` | Get a signed link to upload to |
 | `POST /v1/me/photos/:id/complete` · `PUT /v1/me/photos/order` · `DELETE /v1/me/photos/:id` | Finish · reorder · remove |
-| `GET` and `PATCH /v1/me/settings` | Online status, read receipts, which pushes to get |
+| `GET` and `PATCH /v1/me/settings` | Online status, read receipts, which pushes to get, whether only verified people see me |
 | `GET /v1/consent-notice?purpose=` | The current notice and its version, per purpose |
 | `GET /v1/me/consents` · `POST /v1/me/consents` · `DELETE /v1/me/consents/:purpose` | List · grant · withdraw |
-| `POST /v1/me/verifications` | Start selfie check |
+| `GET` and `POST /v1/me/verification` | State of my badge · start a selfie check |
 | `POST /v1/me/deletion/code` · `POST /v1/me/deletion` · `DELETE /v1/me/deletion` | Send a code · delete · cancel during grace period |
-| `POST /v1/me/export` | Copy my data |
+| `POST /v1/me/export/code` · `POST /v1/me/export` | Send a code · everything kept about me |
 | `GET /v1/interests` | Interest catalogue |
 | `PUT /v1/nearby/session` | Start or change Nearby Mode |
 | `PATCH /v1/nearby/session/cell` | Update cell |
@@ -80,7 +83,12 @@ Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`
 | `POST /v1/reports` | Report; can also block |
 | `GET /v1/notifications` · `POST /v1/notifications/read` | In-app list |
 | `PUT /v1/push-token` | Register device |
-| `/v1/admin/*` | Staff only, separate login |
+| `GET /v1/admin/me` | Who I am. Everything under `/v1/admin` is for staff only |
+| `GET /v1/admin/reports` · `GET /v1/admin/reports/:id` | Queue · one report with its evidence; opening it is recorded |
+| `POST /v1/admin/reports/:id/decision` | `dismiss`, `warn`, `suspend` or `ban`, with a reason |
+| `GET /v1/admin/accounts/flagged` · `GET /v1/admin/accounts/:id` | What automatic checks noticed · one account; opening it is recorded |
+| `POST /v1/admin/accounts/:id/actions` | As above, and `release` or `unsuspend` |
+| `GET /v1/admin/photos` · `POST /v1/admin/photos/:id/decision` | Photos to check, with copies · `approve` or `reject` |
 
 ### Example: start Nearby Mode
 ```http
@@ -139,7 +147,8 @@ To be tuned in beta.
 | OTP request | 1 per 30 s and 5 per day per number; 60 per hour per IP; 1,000 per day in total |
 | OTP attempts | 5 per code; 200 per hour per IP |
 | Photo uploads | 40 per day |
-| Deck | 30 per 10 minutes |
+| Deck | 30 per 10 minutes; 5 for an account that looks like it is scanning |
 | Likes | 100 per day |
 | Messages | 30 per minute; 5 in a row to someone who has never replied |
+| Selfie checks | 5 per day |
 | Reports | 20 per day; excess is queued, never dropped |

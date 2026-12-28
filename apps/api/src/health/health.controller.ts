@@ -1,4 +1,4 @@
-import { Controller, Get, Header, HttpStatus, Inject, Res, VERSION_NEUTRAL } from '@nestjs/common';
+import { Controller, Get, HttpStatus, Inject, Res, VERSION_NEUTRAL } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
   type DependencyStatus,
@@ -40,7 +40,6 @@ export class HealthController {
     response: readinessSchema,
     alsoReturns: { 503: 'A dependency is down' },
   })
-  @Header('Cache-Control', 'no-store')
   async ready(@Res({ passthrough: true }) res: Response): Promise<Readiness> {
     const [database, redis] = await Promise.all([
       check(() => this.pool.query('SELECT 1')),

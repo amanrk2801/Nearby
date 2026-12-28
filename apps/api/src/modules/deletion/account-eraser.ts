@@ -80,7 +80,7 @@ async function erasePersonalData(tx: Transaction, userId: string): Promise<void>
   await tx.execute(sql`
     UPDATE users SET
       phone_hmac = CASE WHEN status IN ('suspended', 'banned') THEN phone_hmac END,
-      phone_e164 = NULL, birth_date = NULL, age_refused_at = NULL,
+      phone_e164 = NULL, birth_date = NULL, age_refused_at = NULL, review_hold_at = NULL,
       status = 'deleted', deleted_at = now(), updated_at = now()
     WHERE id = ${userId}`);
 }

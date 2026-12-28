@@ -9,6 +9,8 @@ export const staffUsers = pgTable('staff_users', {
   email: text().notNull().unique(),
   role: text().notNull(),
   isActive: boolean('is_active').notNull().default(true),
+  /** The identity provider's ID for them, set at the first sign-in. */
+  oidcSubject: text('oidc_subject').unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

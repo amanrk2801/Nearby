@@ -2,6 +2,7 @@ import { type INestApplication, VersioningType } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
+import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { AppModule, type AppOverrides } from './app.module.js';
@@ -17,6 +18,12 @@ export async function createApp(env: Env, overrides?: AppOverrides): Promise<INe
   app.useLogger(app.get(Logger));
   app.use(requestId);
   app.use(helmet());
+  // Browsers and phones may otherwise keep answers on disk, where they outlive signing out.
+  app.disable('etag');
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
   app.enableShutdownHooks();
   // The API description is a map for attackers too, so it is not served in production.

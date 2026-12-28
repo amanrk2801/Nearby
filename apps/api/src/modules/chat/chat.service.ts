@@ -12,6 +12,7 @@ import { DB, type Database } from '../../database/database.module.js';
 import { RateLimiter } from '../../redis/rate-limiter.js';
 import { notFound } from '../matches/matches.service.js';
 import { type MessageRow, toMessage } from '../matches/message-row.js';
+import { MessageChecks } from './message-checks.js';
 import { PushQueue } from '../notifications/push-queue.js';
 import { RealtimePublisher } from '../realtime/realtime.publisher.js';
 
@@ -32,6 +33,7 @@ export class ChatService {
     private readonly limiter: RateLimiter,
     private readonly realtime: RealtimePublisher,
     private readonly push: PushQueue,
+    private readonly checks: MessageChecks,
   ) {}
 
   /** An open conversation of this user, or null. */
@@ -131,6 +133,7 @@ export class ChatService {
       // The sender's other devices show it too.
       await this.realtime.publish([userId, otherId], 'message:new', message);
       await this.push.add({ userId: otherId, kind: 'message', matchId, seq: message.seq });
+      await this.checks.look(userId, message);
     }
     return message;
   }

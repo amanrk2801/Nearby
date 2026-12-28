@@ -4,6 +4,8 @@ export const settingsSchema = z.object({
   /** Both of these work in two directions: who hides theirs does not see other people's. */
   showOnlineStatus: z.boolean(),
   sendReadReceipts: z.boolean(),
+  /** Only people with a verified photo see me, and I see only them. */
+  visibleToVerifiedOnly: z.boolean(),
   notifyMatches: z.boolean(),
   notifyMessages: z.boolean(),
   notifySessionExpiry: z.boolean(),
@@ -11,7 +13,15 @@ export const settingsSchema = z.object({
 export type Settings = z.infer<typeof settingsSchema>;
 export const settingsChangeSchema = settingsSchema.partial();
 
-export const notificationTypeSchema = z.enum(['match', 'photo_rejected']);
+export const notificationTypeSchema = z.enum([
+  'match',
+  'photo_rejected',
+  'verified',
+  /** Our team found something against the rules. */
+  'warning',
+  /** Something this person reported has been dealt with. */
+  'report_handled',
+]);
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
 export const notificationSchema = z.object({
   id: z.uuid(),

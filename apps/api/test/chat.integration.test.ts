@@ -393,6 +393,7 @@ describe('online status and read receipts', () => {
     expect(settingsSchema.parse(res.body)).toEqual({
       showOnlineStatus: true,
       sendReadReceipts: true,
+      visibleToVerifiedOnly: false,
       notifyMatches: true,
       notifyMessages: false,
       notifySessionExpiry: true,
@@ -431,10 +432,8 @@ describe('push and notifications', () => {
   });
 
   it('stays quiet when read, switched off, unmatched or already on screen', async () => {
-    await api.db.query('DELETE FROM push_tokens');
     await send(asha, 'Hi');
-    await register(ravi, 'phone-r');
-    await handle();
+    // The queued one. None of the calls below may add another.
     await arrives(1);
     const settings = (change: object) =>
       api.call('patch', '/me/settings', ravi, change).expect(200);

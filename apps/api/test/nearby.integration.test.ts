@@ -270,7 +270,10 @@ describe('location privacy', () => {
       ),
     );
     expect(operations.length).toBeGreaterThan(25);
-    for (const [name, responses] of operations) scan(responses, name);
+    // A copy of someone's own data goes to that person only, after a fresh code.
+    const own = 'post /v1/me/export';
+    expect(operations.map(([name]) => name)).toContain(own);
+    for (const [name, responses] of operations) if (name !== own) scan(responses, name);
     expect(found).toEqual([]);
   });
 

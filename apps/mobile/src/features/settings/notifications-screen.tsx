@@ -11,6 +11,9 @@ import { useMarkNotificationsRead, useNotifications } from './api';
 
 const TEXT: Record<AppNotification['type'], string> = {
   match: 'You have a new match',
+  verified: 'You now have the verified badge',
+  warning: 'Our team has warned you about how you use Nearby. Please be kind and honest',
+  report_handled: 'We’ve dealt with your report. Thank you for telling us',
   photo_rejected: 'One of your photos can’t be shown',
 };
 

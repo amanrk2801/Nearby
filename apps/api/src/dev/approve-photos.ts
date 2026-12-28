@@ -2,15 +2,15 @@ import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { ConfigModule } from '../config/config.module.js';
 import { loadEnvFile, parseEnv } from '../config/env.js';
-import { DB, type Database, DatabaseModule } from '../database/database.module.js';
-import { staffUsers } from '../database/schema/index.js';
+import { DatabaseModule } from '../database/database.module.js';
 import { AccountStatusService } from '../modules/users/account-status.service.js';
 import { NotificationsModule } from '../modules/notifications/notifications.module.js';
 import { RedisModule } from '../redis/redis.module.js';
+import { saveStaff } from '../staff/save-staff.js';
 import { PhotoReviewService } from '../modules/media/photo-review.service.js';
 
-// Stands in for the moderator's screen until milestone 6.1. Approves every waiting photo, so it
-// works only on a developer's machine.
+// Approves every waiting photo without looking, so it works only on a developer's machine. The
+// real way is the staff app.
 loadEnvFile();
 const env = parseEnv(process.env);
 if (env.NODE_ENV !== 'development') throw new Error('This command is for local development only');
@@ -22,19 +22,14 @@ if (env.NODE_ENV !== 'development') throw new Error('This command is for local d
 class ReviewModule {}
 
 const app = await NestFactory.createApplicationContext(ReviewModule, { logger: ['error'] });
-const email = 'developer@localhost';
-const [staff] = await app
-  .get<Database>(DB)
-  .insert(staffUsers)
-  .values({ email, role: 'moderator' })
-  .onConflictDoUpdate({ target: staffUsers.email, set: { email } })
-  .returning({ id: staffUsers.id });
-if (!staff) throw new Error('No reviewer');
+const ownerUrl = process.env.MIGRATION_DATABASE_URL;
+if (!ownerUrl) throw new Error('MIGRATION_DATABASE_URL is not set');
+const staffId = await saveStaff(ownerUrl, 'developer@example.com', 'moderator');
 
 const review = app.get(PhotoReviewService);
 let approved = 0;
 for (const { id } of await review.waiting()) {
-  if (await review.decide(id, 'approve', staff.id)) approved++;
+  if (await review.decide(id, 'approve', staffId)) approved++;
 }
 process.stdout.write(`Approved ${approved} photos\n`);
 await app.close();
