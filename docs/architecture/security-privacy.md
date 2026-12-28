@@ -11,7 +11,7 @@ Status: approved 28 Dec 2026, subject to legal review. Legal requirements live i
 
 These are one part of a layered design; see [discovery.md](discovery.md#layers-of-protection) for the other layers and what remains exposed.
 
-Automated tests will enforce 3 and 4 from milestone 3.3: every response contract is scanned for location-like fields, and log output is checked during integration tests.
+Automated tests enforce 3 and 4: every response in the generated API description is scanned for location, birth date and phone fields, and log output is checked during integration tests.
 
 **Live sharing (later)** is a separate consent and data path. Both people accept, it lasts 15, 30 or 60 minutes, either can stop it, a banner stays visible, and positions sit only in Redis until expiry. They go only to the other person's authenticated socket. Blocking or unmatching stops it immediately.
 

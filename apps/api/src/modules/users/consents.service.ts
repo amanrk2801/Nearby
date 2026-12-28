@@ -3,9 +3,9 @@ import type { ConsentPurpose } from '@nearby/contracts';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { AppError } from '../../common/http/app-error.js';
 import { DB, type Database } from '../../database/database.module.js';
-import { consents } from '../../database/schema/index.js';
+import { activeSessions, consents } from '../../database/schema/index.js';
 import { AccountStatusService } from './account-status.service.js';
-import { CONSENT_NOTICE } from './consent-notice.js';
+import { CONSENT_NOTICES } from './consent-notice.js';
 
 @Injectable()
 export class ConsentsService {
@@ -28,7 +28,7 @@ export class ConsentsService {
 
   /** Records agreement to the current notice. Repeating it keeps the first record. */
   async grant(userId: string, purpose: ConsentPurpose, noticeVersion: string): Promise<void> {
-    if (noticeVersion !== CONSENT_NOTICE.version) {
+    if (noticeVersion !== CONSENT_NOTICES[purpose].version) {
       throw new AppError('CONFLICT', 'This notice has changed. Read the new one to continue');
     }
     await this.db.insert(consents).values({ userId, purpose, noticeVersion }).onConflictDoNothing();
@@ -41,6 +41,9 @@ export class ConsentsService {
       .update(consents)
       .set({ withdrawnAt: sql`now()` })
       .where(this.live(userId, purpose));
+    if (purpose === 'location_discovery') {
+      await this.db.delete(activeSessions).where(eq(activeSessions.userId, userId));
+    }
     await this.status.refresh(userId);
   }
 

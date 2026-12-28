@@ -5,7 +5,7 @@ import { Notice } from './notice';
 import { Step } from './step';
 
 export function ConsentStep() {
-  const { data: notice, error, refetch } = useConsentNotice();
+  const { data: notice, error, refetch } = useConsentNotice('core_service');
   const agree = useGiveConsent();
   return (
     <Step

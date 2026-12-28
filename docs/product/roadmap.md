@@ -40,4 +40,8 @@ Tracked in [launch-dependencies.md](launch-dependencies.md).
 | 2.2 Photo upload, re-encoding, moderation status | Done. Approval is a developer command until 6.1 |
 | 2.3 Interests and preferences | Done |
 | 2.4 Edit profile, delete account | Done. Retention stage waits for L4 |
-| 3.1 to 3.4 Nearby | Next |
+| 3.1 Grid package | Done |
+| 3.2 Sessions, budgets, spoofing signals | Done, except device attestation (needs D4) |
+| 3.3 Discovery query and deck | Done. The attack simulation runs in CI; the staging load test waits for D8 |
+| 3.4 Nearby screens | Done |
+| 4.1 to 4.3 Matching | Next |

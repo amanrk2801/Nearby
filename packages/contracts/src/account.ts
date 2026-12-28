@@ -46,7 +46,7 @@ export const meSchema = z.object({
 export type Me = z.infer<typeof meSchema>;
 
 /** Things a person can agree to separately. */
-export const consentPurposeSchema = z.enum(['core_service']);
+export const consentPurposeSchema = z.enum(['core_service', 'location_discovery']);
 export type ConsentPurpose = z.infer<typeof consentPurposeSchema>;
 
 export const consentNoticeSchema = z.object({
@@ -58,6 +58,10 @@ export const consentNoticeSchema = z.object({
   withdrawal: z.string(),
 });
 export type ConsentNotice = z.infer<typeof consentNoticeSchema>;
+
+export const consentNoticeQuerySchema = z.object({
+  purpose: consentPurposeSchema.default('core_service'),
+});
 
 export const consentRequestSchema = z.object({
   purpose: consentPurposeSchema,

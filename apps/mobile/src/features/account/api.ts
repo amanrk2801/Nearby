@@ -26,11 +26,14 @@ export const useMyProfile = () =>
     queryFn: ({ signal }) => request('/v1/me/profile', { response: myProfileSchema, signal }),
   });
 
-export const useConsentNotice = () =>
+export const useConsentNotice = (purpose: ConsentPurpose) =>
   useQuery({
-    queryKey: ['consent-notice'],
+    queryKey: ['consent-notice', purpose],
     queryFn: ({ signal }) =>
-      publicRequest('/v1/consent-notice', { response: consentNoticeSchema, signal }),
+      publicRequest(`/v1/consent-notice?purpose=${purpose}`, {
+        response: consentNoticeSchema,
+        signal,
+      }),
   });
 
 export const useConsents = () =>

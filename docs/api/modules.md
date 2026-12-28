@@ -58,7 +58,7 @@ Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`
 | `GET /v1/me/photos` | Own photos with their state, and short-lived links |
 | `POST /v1/me/photos/uploads` | Get a signed link to upload to |
 | `POST /v1/me/photos/:id/complete` · `PUT /v1/me/photos/order` · `DELETE /v1/me/photos/:id` | Finish · reorder · remove |
-| `GET /v1/consent-notice` | The current notice and its version |
+| `GET /v1/consent-notice?purpose=` | The current notice and its version, per purpose |
 | `GET /v1/me/consents` · `POST /v1/me/consents` · `DELETE /v1/me/consents/:purpose` | List · grant · withdraw |
 | `POST /v1/me/verifications` | Start selfie check |
 | `POST /v1/me/deletion/code` · `POST /v1/me/deletion` · `DELETE /v1/me/deletion` | Send a code · delete · cancel during grace period |
@@ -82,10 +82,10 @@ Expected failures are thrown as `new AppError('NOT_FOUND', 'Profile not found')`
 ### Example: start Nearby Mode
 ```http
 PUT /v1/nearby/session
-{ "cell": { "lat": 18.536277, "lng": 73.894102 }, "radiusM": 500, "intents": ["friendship"], "durationMinutes": 120 }
+{ "cell": { "lat": 18.536274, "lng": 73.894479 }, "radiusM": 500, "intents": ["friendship"], "durationMinutes": 120 }
 
 200 { "radiusM": 500, "intents": ["friendship"], "startedAt": "...", "expiresAt": "..." }
-422 INVALID_CELL · 403 PROFILE_INCOMPLETE · 403 CONSENT_REQUIRED · 429 RATE_LIMITED
+422 INVALID_CELL · 422 LOCATION_REJECTED · 403 FORBIDDEN (account not active) · 403 CONSENT_REQUIRED · 429 RATE_LIMITED
 ```
 The coordinates above are illustrative. The response never repeats the cell.
 
