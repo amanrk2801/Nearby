@@ -7,6 +7,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useHeaderOptions } from '@/components/header';
 import { ApiError, restoreSession } from '@/services/api';
 import { useSession } from '@/store/session';
@@ -47,24 +48,29 @@ export default function RootLayout() {
   if (!ready) return null;
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <StatusBar style="auto" />
-      <Stack screenOptions={{ ...header, headerShown: false }}>
-        <Stack.Protected guard={status === 'signed-out'}>
-          <Stack.Screen name="(auth)" />
-        </Stack.Protected>
-        <Stack.Protected guard={status === 'signed-in'}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="privacy" options={{ headerShown: true }} />
-          <Stack.Screen name="edit-profile" options={{ headerShown: true }} />
-          <Stack.Screen name="edit-interests" options={{ headerShown: true }} />
-          <Stack.Screen name="edit-preferences" options={{ headerShown: true }} />
-          <Stack.Screen name="delete-account" options={{ headerShown: true }} />
-        </Stack.Protected>
-        <Stack.Protected guard={__DEV__}>
-          <Stack.Screen name="status" options={{ headerShown: true }} />
-        </Stack.Protected>
-      </Stack>
-    </QueryClientProvider>
+    <GestureHandlerRootView>
+      <QueryClientProvider client={queryClient}>
+        <StatusBar style="auto" />
+        <Stack screenOptions={{ ...header, headerShown: false }}>
+          <Stack.Protected guard={status === 'signed-out'}>
+            <Stack.Screen name="(auth)" />
+          </Stack.Protected>
+          <Stack.Protected guard={status === 'signed-in'}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="privacy" options={{ headerShown: true }} />
+            <Stack.Screen name="edit-profile" options={{ headerShown: true }} />
+            <Stack.Screen name="edit-interests" options={{ headerShown: true }} />
+            <Stack.Screen name="edit-preferences" options={{ headerShown: true }} />
+            <Stack.Screen name="delete-account" options={{ headerShown: true }} />
+            <Stack.Screen name="match/[id]" options={{ headerShown: true }} />
+            <Stack.Screen name="report" options={{ headerShown: true }} />
+            <Stack.Screen name="blocked" options={{ headerShown: true }} />
+          </Stack.Protected>
+          <Stack.Protected guard={__DEV__}>
+            <Stack.Screen name="status" options={{ headerShown: true }} />
+          </Stack.Protected>
+        </Stack>
+      </QueryClientProvider>
+    </GestureHandlerRootView>
   );
 }

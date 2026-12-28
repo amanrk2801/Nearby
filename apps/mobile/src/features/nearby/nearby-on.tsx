@@ -1,14 +1,14 @@
 import type { NearbyRadius, NearbySession } from '@nearby/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { radius, spacing, useTheme } from '@/theme';
-import { useDeck, useStartNearby, useStopNearby } from './api';
+import { useStopNearby } from './api';
+import { DeckView } from './deck-view';
 import { timeLeft } from './labels';
-import { PersonCard } from './person-card';
 import { useCellRefresh } from './use-cell-refresh';
 
 interface Props {
@@ -54,68 +54,8 @@ export function NearbyOn({ session, onWiden }: Props) {
           You are still visible. {stop.error.message}
         </AppText>
       )}
-      <Deck session={session} onWiden={onWiden} />
+      <DeckView session={session} onWiden={onWiden} />
     </SafeAreaView>
-  );
-}
-
-function Deck({ session, onWiden }: Props) {
-  const deck = useDeck();
-  const start = useStartNearby();
-  const [card] = deck.data ?? [];
-
-  if (card) {
-    return (
-      <View style={styles.deck}>
-        <PersonCard key={card.id} card={card} />
-        <Button
-          label="Next person"
-          onPress={() => {
-            deck.remove(card.id);
-          }}
-        />
-      </View>
-    );
-  }
-  if (deck.isFetching && !deck.data) {
-    return <ActivityIndicator style={styles.fill} accessibilityLabel="Looking for people" />;
-  }
-  const wider = session.radiusM === 250 ? 500 : session.radiusM === 500 ? 1000 : null;
-  const error = start.error ?? deck.error;
-  return (
-    <View style={[styles.fill, styles.empty]}>
-      <AppText variant="title">Nobody close by right now</AppText>
-      <AppText color="textMuted">
-        We keep looking while this screen is open. Evenings and weekends are usually busier.
-      </AppText>
-      {error && (
-        <AppText color="negative" accessibilityRole="alert">
-          {error.message}
-        </AppText>
-      )}
-      {wider && (
-        <Button
-          label={wider === 1000 ? 'Look up to 1 km away' : 'Look up to 500 m away'}
-          busy={start.isPending}
-          onPress={() => {
-            onWiden(wider);
-            const minutes = (Date.parse(session.expiresAt) - Date.now()) / 60_000;
-            start.mutate({
-              radiusM: wider,
-              intents: session.intents,
-              // The shortest choice that covers what was left.
-              durationMinutes: minutes <= 60 ? 60 : minutes <= 120 ? 120 : 240,
-            });
-          }}
-        />
-      )}
-      <Button
-        kind="quiet"
-        label="Look again"
-        busy={deck.isFetching}
-        onPress={() => void deck.refetch()}
-      />
-    </View>
   );
 }
 
@@ -143,6 +83,4 @@ const styles = StyleSheet.create({
   },
   live: { width: 12, height: 12, borderRadius: radius.md },
   side: { paddingHorizontal: spacing.lg },
-  deck: { flex: 1, padding: spacing.md, paddingTop: 0, gap: spacing.md },
-  empty: { justifyContent: 'center', padding: spacing.lg, gap: spacing.md },
 });

@@ -3,6 +3,8 @@ export * from './auth.js';
 export * from './discovery.js';
 export * from './errors.js';
 export * from './health.js';
+export * from './matching.js';
 export * from './photos.js';
 export * from './preferences.js';
 export * from './profile.js';
+export * from './safety.js';

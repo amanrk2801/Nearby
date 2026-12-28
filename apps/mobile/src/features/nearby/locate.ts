@@ -54,7 +54,11 @@ async function currentPosition(): Promise<Location.LocationObject> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+      Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.High,
+        // Android would ask people to share more with Google, and fail for those who decline.
+        mayShowUserSettingsDialog: false,
+      }),
       new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => {
           reject(new LocationError('unavailable'));

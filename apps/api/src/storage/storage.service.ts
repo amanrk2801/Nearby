@@ -1,4 +1,5 @@
 import {
+  CopyObjectCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
@@ -112,6 +113,16 @@ export class StorageService implements OnApplicationShutdown {
         Body: body,
         ContentType: contentType,
         CacheControl: 'private, max-age=604800, immutable',
+      }),
+    );
+  }
+
+  async copy(bucket: Bucket, from: string, to: string): Promise<void> {
+    await this.client.send(
+      new CopyObjectCommand({
+        Bucket: this.buckets[bucket],
+        CopySource: `${this.buckets[bucket]}/${from}`,
+        Key: to,
       }),
     );
   }

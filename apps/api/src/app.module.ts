@@ -12,8 +12,11 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { AuthGuard } from './modules/auth/auth.guard.js';
 import { DeletionModule } from './modules/deletion/deletion.module.js';
 import { DiscoveryModule } from './modules/discovery/discovery.module.js';
+import { MatchesModule } from './modules/matches/matches.module.js';
 import { MediaModule } from './modules/media/media.module.js';
 import { ProfilesModule } from './modules/profiles/profiles.module.js';
+import { SafetyModule } from './modules/safety/safety.module.js';
+import { SwipesModule } from './modules/swipes/swipes.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { StorageModule } from './storage/storage.module.js';
@@ -42,6 +45,9 @@ export class AppModule {
         MediaModule,
         DeletionModule,
         DiscoveryModule,
+        MatchesModule,
+        SwipesModule,
+        SafetyModule,
         ...(overrides.imports ?? []),
       ],
       controllers: [HealthController],

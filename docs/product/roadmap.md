@@ -44,4 +44,7 @@ Tracked in [launch-dependencies.md](launch-dependencies.md).
 | 3.2 Sessions, budgets, spoofing signals | Done, except device attestation (needs D4) |
 | 3.3 Discovery query and deck | Done. The attack simulation runs in CI; the staging load test waits for D8 |
 | 3.4 Nearby screens | Done |
-| 4.1 to 4.3 Matching | Next |
+| 4.1 Swipes and match transaction | Done. Two likes at the same moment give exactly one match |
+| 4.2 Block and report | Done. Reports are stored with their evidence; the staff queue is 6.1 |
+| 4.3 Match list and unmatch, swipe deck, safety screens | Done |
+| 5.1 to 5.4 Chat | Next |

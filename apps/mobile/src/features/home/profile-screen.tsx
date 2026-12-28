@@ -80,6 +80,12 @@ export function ProfileScreen() {
             router.push('/privacy');
           }}
         />
+        <Row
+          label="Blocked people"
+          onPress={() => {
+            router.push('/blocked');
+          }}
+        />
       </View>
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         <AppText variant="strong">Signed-in devices</AppText>
