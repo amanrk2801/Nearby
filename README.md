@@ -17,7 +17,7 @@ pnpm dev           # API on http://localhost:3000
 ```
 Check it: `curl http://localhost:3000/health/ready` returns `"status":"ok"`. API documentation is at http://localhost:3000/docs.
 
-In a second terminal, run `pnpm mobile` and open the app in an iOS simulator, Android emulator or Expo Go. It shows whether it can reach the API. On an Android emulator or a real phone, first change `EXPO_PUBLIC_API_URL` as described in `apps/mobile/.env.example`.
+In a second terminal, run `pnpm mobile` and open the app in an iOS simulator, Android emulator or Expo Go. It shows whether it can reach the API. On Android or a real phone, first set `EXPO_PUBLIC_API_URL` to your computer's Wi-Fi address, as described in `apps/mobile/.env.example`.
 
 ## Commands
 | Command | Does |
@@ -63,6 +63,7 @@ Never edit a migration that has been merged. Add a new one.
 ## Troubleshooting
 | Problem | Fix |
 |---|---|
+| App says "Cannot reach the API" | Check that `pnpm dev` is running, that `EXPO_PUBLIC_API_URL` has your current Wi-Fi address, and that a phone is on the same Wi-Fi. Windows Firewall may need to allow Node.js. Then restart `pnpm mobile` |
 | Port already in use | Set `NEARBY_PG_PORT` or `NEARBY_REDIS_PORT` before `pnpm infra:up`, and update `apps/api/.env` |
 | Changes to `infrastructure/docker/postgres` have no effect | They run only for a new volume. `docker compose -f infrastructure/docker/compose.yaml down -v` recreates it and **erases local data** |
 | Editor cannot find `@nearby/contracts` | `pnpm --filter @nearby/contracts build` |
