@@ -45,6 +45,11 @@ export async function request<T = void>(path: string, options: RequestOptions<T>
   }
 }
 
+/** For the socket, which signs in like a request does. */
+export async function currentToken(renewNow: boolean): Promise<string> {
+  return renewNow ? renew() : (accessToken ?? renew());
+}
+
 export async function startSession(tokens: Tokens): Promise<void> {
   await tokenStore.write(tokens.refreshToken);
   accessToken = tokens.accessToken;

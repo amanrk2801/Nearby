@@ -63,6 +63,9 @@ export default function RootLayout() {
             <Stack.Screen name="edit-preferences" options={{ headerShown: true }} />
             <Stack.Screen name="delete-account" options={{ headerShown: true }} />
             <Stack.Screen name="match/[id]" options={{ headerShown: true }} />
+            <Stack.Screen name="chat/[id]" options={{ headerShown: true }} />
+            <Stack.Screen name="settings" options={{ headerShown: true }} />
+            <Stack.Screen name="notifications" options={{ headerShown: true }} />
             <Stack.Screen name="report" options={{ headerShown: true }} />
             <Stack.Screen name="blocked" options={{ headerShown: true }} />
           </Stack.Protected>

@@ -59,6 +59,7 @@ export class NearbyService {
       ON CONFLICT (user_id) DO UPDATE SET
         session_id = uuidv7(), cell_center = excluded.cell_center, radius_m = excluded.radius_m,
         intents = excluded.intents, started_at = now(), expires_at = excluded.expires_at,
+        reminded_at = NULL,
         cell_updated_at = CASE WHEN active_sessions.expires_at > now()
           AND ST_Equals(active_sessions.cell_center::geometry, excluded.cell_center::geometry)
           THEN active_sessions.cell_updated_at ELSE now() END

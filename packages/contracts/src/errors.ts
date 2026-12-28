@@ -18,6 +18,7 @@ export const ERROR_CODES = [
   'INVALID_CELL',
   'LOCATION_REJECTED',
   'NEARBY_INACTIVE',
+  'WAITING_FOR_REPLY',
   'UNAVAILABLE',
   'INTERNAL',
 ] as const;

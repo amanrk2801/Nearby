@@ -5,6 +5,8 @@ import { loadEnvFile, parseEnv } from '../config/env.js';
 import { DB, type Database, DatabaseModule } from '../database/database.module.js';
 import { staffUsers } from '../database/schema/index.js';
 import { AccountStatusService } from '../modules/users/account-status.service.js';
+import { NotificationsModule } from '../modules/notifications/notifications.module.js';
+import { RedisModule } from '../redis/redis.module.js';
 import { PhotoReviewService } from '../modules/media/photo-review.service.js';
 
 // Stands in for the moderator's screen until milestone 6.1. Approves every waiting photo, so it
@@ -14,7 +16,7 @@ const env = parseEnv(process.env);
 if (env.NODE_ENV !== 'development') throw new Error('This command is for local development only');
 
 @Module({
-  imports: [ConfigModule.forRoot(env), DatabaseModule],
+  imports: [ConfigModule.forRoot(env), DatabaseModule, RedisModule, NotificationsModule],
   providers: [AccountStatusService, PhotoReviewService],
 })
 class ReviewModule {}

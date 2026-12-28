@@ -1,7 +1,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { Tokens } from '@nearby/contracts';
-import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+import type { Tokens, UserStatus } from '@nearby/contracts';
+import { and, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { jwtVerify, SignJWT } from 'jose';
 import { z } from 'zod';
 import { AppError } from '../../common/http/app-error.js';
@@ -9,6 +9,7 @@ import { ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
 import { DB, type Database } from '../../database/database.module.js';
 import { authSessions, users } from '../../database/schema/index.js';
+import { RealtimePublisher } from '../realtime/realtime.publisher.js';
 import { deriveKey } from './keys.js';
 
 const ACCESS_SECONDS = 600;
@@ -17,7 +18,7 @@ const REFRESH_DAYS = 60;
 const RETRY_SECONDS = 60;
 const ISSUER = 'nearby';
 
-const claimsSchema = z.object({ sub: z.uuid(), sid: z.uuid() });
+const claimsSchema = z.object({ sub: z.uuid(), sid: z.uuid(), exp: z.number() });
 const refreshTokenSchema = z
   .string()
   .regex(/^[0-9a-f-]{36}\.[\w-]{43}$/)
@@ -30,6 +31,14 @@ const same = (a: Buffer, b: Buffer | null) =>
 const refreshExpiry = () => new Date(Date.now() + REFRESH_DAYS * 86_400_000);
 const signInAgain = () => new AppError('UNAUTHENTICATED', 'Sign in to continue');
 
+export interface Authenticated {
+  userId: string;
+  sessionId: string;
+  status: UserStatus;
+  /** When the access token runs out. */
+  expiresAt: Date;
+}
+
 @Injectable()
 export class TokenService {
   private readonly logger = new Logger(TokenService.name);
@@ -39,6 +48,7 @@ export class TokenService {
   constructor(
     @Inject(ENV) env: Env,
     @Inject(DB) private readonly db: Database,
+    private readonly realtime: RealtimePublisher,
   ) {
     this.accessKey = deriveKey(env.AUTH_SECRET, 'access-token');
     this.refreshKey = deriveKey(env.AUTH_SECRET, 'refresh-token');
@@ -113,8 +123,40 @@ export class TokenService {
     return this.tokens(userId, sessionId, successor);
   }
 
-  /** The user and session in a valid access token, or null. */
-  async readAccessToken(token: string): Promise<{ userId: string; sessionId: string } | null> {
+  /**
+   * Who an access token belongs to, or null. The session and account are read from the database
+   * each time, so signing out, suspension and bans take effect at once.
+   */
+  async authenticate(token: string): Promise<Authenticated | null> {
+    const claims = await this.readAccessToken(token);
+    if (!claims) return null;
+    const [row] = await this.db
+      .select({ status: users.status })
+      .from(authSessions)
+      .innerJoin(users, eq(users.id, authSessions.userId))
+      .where(and(this.liveSessionsOf(claims.userId), eq(authSessions.id, claims.sessionId)));
+    if (!row || row.status === 'banned' || row.status === 'deleted') return null;
+    return { ...claims, status: row.status };
+  }
+
+  /** Which of these sessions are still signed in, for an account that is active. */
+  async activeSessions(ids: string[]): Promise<Set<string>> {
+    const rows = await this.db
+      .select({ id: authSessions.id })
+      .from(authSessions)
+      .innerJoin(users, eq(users.id, authSessions.userId))
+      .where(
+        and(
+          inArray(authSessions.id, ids),
+          isNull(authSessions.revokedAt),
+          gt(authSessions.expiresAt, sql`now()`),
+          eq(users.status, 'active'),
+        ),
+      );
+    return new Set(rows.map((row) => row.id));
+  }
+
+  private async readAccessToken(token: string) {
     try {
       const { payload } = await jwtVerify(token, this.accessKey, {
         issuer: ISSUER,
@@ -122,7 +164,11 @@ export class TokenService {
         requiredClaims: ['exp'],
       });
       const claims = claimsSchema.parse(payload);
-      return { userId: claims.sub, sessionId: claims.sid };
+      return {
+        userId: claims.sub,
+        sessionId: claims.sid,
+        expiresAt: new Date(claims.exp * 1000),
+      };
     } catch {
       return null;
     }
@@ -148,6 +194,7 @@ export class TokenService {
       .set({ revokedAt: sql`now()` })
       .where(and(this.liveSessionsOf(userId), eq(authSessions.id, sessionId)))
       .returning({ id: authSessions.id });
+    await this.realtime.recheck(userId);
     return ended.length > 0;
   }
 

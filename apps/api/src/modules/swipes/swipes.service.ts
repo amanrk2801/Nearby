@@ -6,6 +6,8 @@ import { DB, type Database } from '../../database/database.module.js';
 import { lockPair } from '../../database/pair-lock.js';
 import { RateLimiter } from '../../redis/rate-limiter.js';
 import { ServedDeck } from '../discovery/served-deck.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { RealtimePublisher } from '../realtime/realtime.publisher.js';
 import { MatchesService } from '../matches/matches.service.js';
 
 const LIKES_PER_DAY = 100;
@@ -17,6 +19,8 @@ export class SwipesService {
     private readonly served: ServedDeck,
     private readonly limiter: RateLimiter,
     private readonly matches: MatchesService,
+    private readonly realtime: RealtimePublisher,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /**
@@ -31,7 +35,7 @@ export class SwipesService {
         { key: `like:${userId}`, max: LIKES_PER_DAY, windowSeconds: 86_400 },
       ]);
     }
-    await this.db.transaction(async (tx) => {
+    const created = await this.db.transaction(async (tx) => {
       await lockPair(tx, userId, targetId);
       const { rows } = await tx.execute<{ liked_me: boolean }>(sql`
         SELECT EXISTS (SELECT 1 FROM swipes s WHERE s.swiper_id = ${targetId}
@@ -46,9 +50,14 @@ export class SwipesService {
         INSERT INTO swipes (swiper_id, target_id, direction)
         VALUES (${userId}, ${targetId}, ${direction}) ON CONFLICT DO NOTHING RETURNING 1`);
       if (added.rows.length > 0 && direction === 'like' && target.liked_me) {
-        await this.matches.create(tx, userId, targetId, sharedIntents);
+        return this.matches.create(tx, userId, targetId, sharedIntents);
       }
+      return null;
     });
+    if (created !== null) {
+      await this.realtime.publish([userId, targetId], 'match:new', { matchId: created });
+      await this.notifications.add(targetId, 'match', created);
+    }
     if (direction === 'pass') return null;
     const matchId = await this.matches.between(userId, targetId);
     return matchId === null ? null : this.matches.find(userId, matchId);

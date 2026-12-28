@@ -1,13 +1,12 @@
 import { REPORT_DETAILS_MAX, type ReportReason } from '@nearby/contracts';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Choice } from '@/components/choice';
 import { Page } from '@/components/page';
+import { SwitchRow } from '@/components/switch-row';
 import { TextField } from '@/components/text-field';
-import { spacing, useTheme } from '@/theme';
 import { useReport } from './api';
 
 const REASONS: readonly { value: ReportReason; label: string }[] = [
@@ -22,7 +21,6 @@ const REASONS: readonly { value: ReportReason; label: string }[] = [
 ];
 
 export function ReportScreen({ userId, name }: { userId: string; name: string }) {
-  const theme = useTheme();
   const router = useRouter();
   const [reason, setReason] = useState<ReportReason>();
   const [details, setDetails] = useState('');
@@ -77,21 +75,7 @@ export function ReportScreen({ userId, name }: { userId: string; name: string })
         onChangeText={setDetails}
         value={details}
       />
-      <View style={styles.switch}>
-        <AppText style={styles.fill}>Also block {name}</AppText>
-        <Switch
-          accessibilityLabel={`Also block ${name}`}
-          onValueChange={setBlock}
-          thumbColor={theme.surface}
-          trackColor={{ true: theme.positive, false: theme.textMuted }}
-          value={block}
-        />
-      </View>
+      <SwitchRow label={`Also block ${name}`} value={block} onChange={setBlock} />
     </Page>
   );
 }
-
-const styles = StyleSheet.create({
-  switch: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 },
-  fill: { flex: 1 },
-});

@@ -10,6 +10,14 @@ import { AccountEraser } from './modules/deletion/account-eraser.js';
 import { PhotoProcessor } from './modules/media/photo-processor.js';
 import { PhotoQueue } from './modules/media/photo-queue.js';
 import { PhotoWorker } from './modules/media/photo-worker.js';
+import { PushQueue } from './modules/notifications/push-queue.js';
+import {
+  DevelopmentPushSender,
+  NoPushSender,
+  PushSender,
+} from './modules/notifications/push-sender.js';
+import { PushWorker } from './modules/notifications/push-worker.js';
+import { RealtimeModule } from './modules/realtime/realtime.module.js';
 import { AccountStatusService } from './modules/users/account-status.service.js';
 import { RedisModule } from './redis/redis.module.js';
 import { StorageModule } from './storage/storage.module.js';
@@ -26,12 +34,19 @@ export class WorkerModule {
         DatabaseModule,
         RedisModule,
         StorageModule,
+        RealtimeModule,
       ],
       providers: [
         AccountStatusService,
         PhotoQueue,
         PhotoProcessor,
         PhotoWorker,
+        PushQueue,
+        PushWorker,
+        {
+          provide: PushSender,
+          useClass: env.PUSH_SENDER === 'development' ? DevelopmentPushSender : NoPushSender,
+        },
         AccountEraser,
         Housekeeping,
         MaintenanceWorker,

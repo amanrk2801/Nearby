@@ -8,3 +8,5 @@ export * from './photos.js';
 export * from './preferences.js';
 export * from './profile.js';
 export * from './safety.js';
+export * from './chat.js';
+export * from './notifications.js';

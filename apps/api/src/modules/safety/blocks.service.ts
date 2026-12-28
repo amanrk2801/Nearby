@@ -3,6 +3,7 @@ import type { BlockedPerson } from '@nearby/contracts';
 import { sql } from 'drizzle-orm';
 import { DB, type Database } from '../../database/database.module.js';
 import { lockPair } from '../../database/pair-lock.js';
+import { RealtimePublisher } from '../realtime/realtime.publisher.js';
 import { MatchesService } from '../matches/matches.service.js';
 
 @Injectable()
@@ -10,6 +11,7 @@ export class BlocksService {
   constructor(
     @Inject(DB) private readonly db: Database,
     private readonly matches: MatchesService,
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   /**
@@ -18,14 +20,16 @@ export class BlocksService {
    */
   async block(userId: string, targetId: string): Promise<void> {
     if (userId === targetId) return;
-    await this.db.transaction(async (tx) => {
+    const ended = await this.db.transaction(async (tx) => {
       await lockPair(tx, userId, targetId);
       await tx.execute(sql`
         INSERT INTO blocks (blocker_id, blocked_id)
         SELECT ${userId}, id FROM users WHERE id = ${targetId} AND status <> 'deleted'
         ON CONFLICT DO NOTHING`);
-      await this.matches.end(tx, userId, targetId, 'blocked', userId);
+      return this.matches.end(tx, userId, targetId, 'blocked', userId);
     });
+    // To the other person this looks the same as being unmatched.
+    if (ended) await this.realtime.publish([userId, targetId], 'match:ended', { matchId: ended });
   }
 
   /** Lets them see each other again. A match that ended stays ended. */

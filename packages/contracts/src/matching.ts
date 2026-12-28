@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { messageSchema } from './chat.js';
 import { personSchema } from './discovery.js';
 import { intentSchema } from './preferences.js';
 
@@ -21,7 +22,11 @@ export const matchSchema = z.object({
     age: z.number().int(),
     verified: z.boolean(),
     photo: z.object({ id: z.uuid(), url: z.url() }).nullable(),
+    /** Null unless both show when they are online. */
+    online: z.boolean().nullable(),
   }),
+  lastMessage: messageSchema.nullable(),
+  unread: z.number().int(),
 });
 export type Match = z.infer<typeof matchSchema>;
 

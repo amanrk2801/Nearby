@@ -21,6 +21,8 @@ export const envSchema = z
     PHONE_HASH_KEY: z.string().min(32),
     /** How codes are delivered. A real SMS provider is added once DLT registration is complete. */
     OTP_SENDER: z.enum(['development']),
+    /** Firebase is added once its project exists. `none` sends nothing. */
+    PUSH_SENDER: z.enum(['none', 'development']).default('none'),
     OTP_MAX_PER_PHONE_PER_DAY: z.coerce.number().int().min(1).default(5),
     /** Ceiling on codes sent by the whole service, limiting the cost of SMS fraud. */
     OTP_MAX_PER_DAY: z.coerce.number().int().min(1).default(1_000),

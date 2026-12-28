@@ -11,6 +11,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { describeApi } from '../src/app.js';
 import { DB, type Database } from '../src/database/database.module.js';
 import { Housekeeping } from '../src/maintenance/housekeeping.js';
+import { PushQueue } from '../src/modules/notifications/push-queue.js';
+import { RealtimePublisher } from '../src/modules/realtime/realtime.publisher.js';
 import { DISCOVERY_QUERY } from '../src/modules/discovery/discovery-query.js';
 import { codeOf, type Member, startTestApi, type TestApi } from './helpers.js';
 
@@ -220,7 +222,11 @@ describe('the deck', () => {
   });
 
   it('leaves out people already swiped, until a pass is 30 days old', async () => {
-    const housekeeping = new Housekeeping(api.app.get<Database>(DB));
+    const housekeeping = new Housekeeping(
+      api.app.get<Database>(DB),
+      api.app.get(RealtimePublisher),
+      api.app.get(PushQueue),
+    );
     await api.db.query(`INSERT INTO swipes VALUES ($1, $2, 'pass')`, [me.id, other.id]);
     await housekeeping.run();
     expect(await sees(me, other)).toBe(false);

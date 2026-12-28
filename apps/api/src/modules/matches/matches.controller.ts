@@ -1,10 +1,10 @@
 import { Controller, Delete, Get, Param, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { matchesSchema, matchProfileSchema, pageQuerySchema } from '@nearby/contracts';
+import { matchesSchema, matchProfileSchema, matchSchema, pageQuerySchema } from '@nearby/contracts';
 import { z } from 'zod';
 import { ApiContract } from '../../common/http/contract.js';
 import { type Auth, CurrentAuth } from '../auth/auth.guard.js';
-import { MatchesService } from './matches.service.js';
+import { MatchesService, notFound } from './matches.service.js';
 
 const matchParams = z.object({ id: z.uuid() });
 type MatchParams = z.infer<typeof matchParams>;
@@ -23,6 +23,19 @@ export class MatchesController {
   })
   list(@CurrentAuth() auth: Auth, @Query() query: z.infer<typeof pageQuerySchema>) {
     return this.matches.list(auth.userId, query.cursor);
+  }
+
+  @Get(':id')
+  @ApiContract({
+    summary: 'One of my matches',
+    access: 'active',
+    params: matchParams,
+    response: matchSchema,
+  })
+  async one(@CurrentAuth() auth: Auth, @Param() params: MatchParams) {
+    const match = await this.matches.find(auth.userId, params.id);
+    if (!match) throw notFound();
+    return match;
   }
 
   @Get(':id/profile')

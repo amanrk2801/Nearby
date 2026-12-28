@@ -2,7 +2,7 @@
 
 Real-time nearby social discovery for adults: dating, friendship and conversation. Design and decisions are in [docs/](docs/README.md).
 
-**State:** milestones 1.1 to 4.3. You can sign in, complete a profile, switch Nearby Mode on, like people close by, match, and block or report someone. Chat comes next.
+**State:** milestones 1.1 to 5.4. You can sign in, complete a profile, switch Nearby Mode on, like people close by, match, chat, and block or report someone. Staff tools and verification come next.
 
 ## Set up
 You need Node.js 24, [pnpm](https://pnpm.io/installation) 11 and Docker.
