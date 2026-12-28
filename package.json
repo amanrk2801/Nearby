@@ -8,7 +8,8 @@
   },
   "scripts": {
     "dev": "turbo run dev --filter=@nearby/api...",
-    "mobile": "pnpm --filter @nearby/contracts build && pnpm --filter @nearby/mobile start",
+    "mobile": "turbo run build --filter=@nearby/contracts --filter=@nearby/geo && pnpm --filter @nearby/mobile start",
+    "admin": "turbo run build --filter=@nearby/contracts && pnpm --filter @nearby/admin dev",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
@@ -19,7 +20,9 @@
     "format:check": "prettier --check .",
     "infra:up": "docker compose -f infrastructure/docker/compose.yaml up -d --wait",
     "infra:down": "docker compose -f infrastructure/docker/compose.yaml down",
-    "db:migrate": "turbo run db:migrate"
+    "db:migrate": "turbo run db:migrate",
+    "photos:approve": "pnpm --filter @nearby/api photos:approve",
+    "staff:add": "pnpm --filter @nearby/api staff:add"
   },
   "devDependencies": {
     "prettier": "catalog:",

@@ -1,4 +1,4 @@
-import { Controller, Get, Header, HttpStatus, Inject, Res, VERSION_NEUTRAL } from '@nestjs/common';
+import { Controller, Get, HttpStatus, Inject, Res, VERSION_NEUTRAL } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
   type DependencyStatus,
@@ -27,7 +27,7 @@ export class HealthController {
 
   /** The process is running. Does not touch dependencies, so an outage cannot cause restarts. */
   @Get('live')
-  @ApiContract({ summary: 'Is the process running?', response: livenessSchema })
+  @ApiContract({ summary: 'Is the process running?', access: 'public', response: livenessSchema })
   live(): Liveness {
     return { status: 'ok' };
   }
@@ -36,10 +36,10 @@ export class HealthController {
   @Get('ready')
   @ApiContract({
     summary: 'Can the process serve traffic?',
+    access: 'public',
     response: readinessSchema,
     alsoReturns: { 503: 'A dependency is down' },
   })
-  @Header('Cache-Control', 'no-store')
   async ready(@Res({ passthrough: true }) res: Response): Promise<Readiness> {
     const [database, redis] = await Promise.all([
       check(() => this.pool.query('SELECT 1')),

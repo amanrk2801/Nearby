@@ -34,7 +34,9 @@ export class ContractInterceptor implements NestInterceptor {
       Object.defineProperty(request, part, { value: result?.data, configurable: true });
     }
     if (problems.length > 0) {
-      throw new AppError('VALIDATION_FAILED', 'Some fields are missing or invalid', problems);
+      throw new AppError('VALIDATION_FAILED', 'Some fields are missing or invalid', {
+        fields: problems,
+      });
     }
 
     const { response } = contract;

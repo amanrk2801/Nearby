@@ -32,9 +32,10 @@ Sources: [DPDP Rules 2025](https://www.meity.gov.in/static/uploads/2025/11/53450
 2. **L4 against location privacy:** we discard a user's approximate area when their session ends. Does r. 8(3) require keeping it? Would a record that a session took place, without the location, be enough?
 3. **L7:** does the 2-hour clock start on receipt at any hour? Does hiding content automatically, pending review, satisfy it?
 4. Which intermediary category do we fall under, and which extra duties follow?
-5. May we keep a keyed hash of a banned user's phone number after deletion, and for how long?
+5. May we keep a keyed hash of a phone number after deletion, and for how long, when the user (a) is suspended or banned, (b) has an undecided report about them, or (c) was refused for being under 18?
 6. Is self-declared birth date plus selfie age estimation adequate for an 18+ service?
 7. What may moderators read, and must users be told when a report exposes their messages?
+8. What must a user's copy of their data contain? We leave out who reported or blocked them, what others wrote, and the names of ended matches.
 
 ## Blocks
 | Milestone | Needs |

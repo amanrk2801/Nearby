@@ -36,6 +36,7 @@ class ProbeController {
   @Post('items/:id')
   @ApiContract({
     summary: 'Echo',
+    access: 'public',
     status: 201,
     params,
     query,
@@ -49,6 +50,7 @@ class ProbeController {
   @Get('undeclared')
   @ApiContract({
     summary: 'Reads input it did not declare',
+    access: 'public',
     response: z.object({ seen: z.boolean() }),
   })
   undeclared(@Query() q: unknown) {
@@ -61,26 +63,41 @@ class ProbeController {
   }
 
   @Get('wrong-response')
-  @ApiContract({ summary: 'Breaks its contract', response })
+  @ApiContract({ summary: 'Breaks its contract', access: 'public', response })
   wrong() {
     return { nome: PHONE };
   }
 
   @Get('hidden')
-  @ApiContract({ summary: 'Expected failure', response })
+  @ApiContract({ summary: 'Expected failure', access: 'public', response })
   hidden() {
     throw new AppError('NOT_FOUND', 'Profile not found');
   }
 
   @Post('duplicate')
-  @ApiContract({ summary: 'Real database failure', response: null })
+  @ApiContract({ summary: 'Real database failure', access: 'public', response: null })
   async duplicate() {
     const user = { phoneE164: PHONE, phoneHmac: Buffer.from('x') };
     await this.db.insert(users).values([user, user]);
   }
 
+  @Post('busy')
+  @ApiContract({ summary: 'More work than connections', access: 'public', response: null })
+  async busy() {
+    const slow = () => this.db.execute('SELECT pg_sleep(3.5)');
+    // Two connections, so the third waits too long. The others must end before the next test.
+    const results = await Promise.allSettled([slow(), slow(), slow()]);
+    const failed = results.find((result) => result.status === 'rejected');
+    if (failed) throw failed.reason;
+  }
+
   @Get('careless-log')
-  @ApiContract({ summary: 'Logs things it should not', response: null, status: 204 })
+  @ApiContract({
+    summary: 'Logs things it should not',
+    access: 'public',
+    response: null,
+    status: 204,
+  })
   careless() {
     const logger = new Logger('Probe');
     logger.log({ phone: PHONE, user: { otp: '482913' } }, 'signing in');
@@ -97,7 +114,7 @@ let lines: string[] = [];
 
 beforeAll(async () => {
   app = await createApp(
-    { ...testEnv, LOG_LEVEL: 'info' },
+    { ...testEnv, LOG_LEVEL: 'info', DATABASE_POOL_MAX: 2 },
     { imports: [ProbeModule], logStream: { write: (line) => void lines.push(line) } },
   );
   await app.init();
@@ -136,6 +153,12 @@ describe('contracts', () => {
     expect(errorOf(res).code).toBe('INTERNAL');
     expect(res.text + lines.join('')).not.toContain('9876500001');
   });
+
+  it('asks to come back later when no database connection is free', async () => {
+    const res = await request(server).post('/v1/probe/busy').expect(503);
+    expect(errorOf(res)).toMatchObject({ code: 'UNAVAILABLE', retryAfterSeconds: 5 });
+    expect(res.headers['retry-after']).toBe('5');
+  });
 });
 
 describe('errors', () => {
@@ -165,6 +188,7 @@ describe('errors', () => {
     const error = errorOf(res);
     expect(error.code).toBe(code);
     expect(error.requestId).toBe(res.headers['x-request-id']);
+    expect(res.headers['cache-control']).toBe('no-store');
     expect(res.text).not.toContain('secret');
   });
 });

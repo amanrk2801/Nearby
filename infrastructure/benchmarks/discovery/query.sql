@@ -1,7 +1,7 @@
 WITH me AS MATERIALIZED (
   SELECT s.user_id, s.cell_center, s.radius_m, s.intents, p.gender, p.verified_at,
          pr.interested_in, pr.age_min, pr.age_max, pr.visible_to_verified_only,
-         date_part('year', age(u.birth_date)) AS my_age
+         date_part('year', age((now() AT TIME ZONE 'Asia/Kolkata')::date, u.birth_date)) AS my_age
   FROM active_sessions s
   JOIN users u ON u.id = s.user_id AND u.status = 'active'
   JOIN user_profiles p ON p.user_id = s.user_id
@@ -9,6 +9,7 @@ WITH me AS MATERIALIZED (
   WHERE s.user_id = $1 AND s.expires_at > now()
 )
 SELECT c.user_id,
+       ARRAY(SELECT unnest(c.intents) INTERSECT SELECT unnest(me.intents))::text[] AS shared_intents,
        CASE WHEN d.m <= 250 THEN 0 WHEN d.m <= 500 THEN 1 ELSE 2 END AS distance_band
 FROM me
 JOIN active_sessions c ON ST_DWithin(c.cell_center, me.cell_center, me.radius_m + 1)
@@ -21,7 +22,7 @@ WHERE c.user_id <> me.user_id
   AND c.expires_at > now()
   AND c.intents && me.intents
   AND p.gender = ANY (me.interested_in)  AND me.gender = ANY (pr.interested_in)
-  AND date_part('year', age(u.birth_date)) BETWEEN me.age_min AND me.age_max
+  AND date_part('year', age((now() AT TIME ZONE 'Asia/Kolkata')::date, u.birth_date)) BETWEEN me.age_min AND me.age_max
   AND me.my_age BETWEEN pr.age_min AND pr.age_max
   AND (NOT pr.visible_to_verified_only OR me.verified_at IS NOT NULL)
   AND (NOT me.visible_to_verified_only OR p.verified_at IS NOT NULL)

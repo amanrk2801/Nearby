@@ -142,6 +142,57 @@ describe('integrity rules', () => {
   });
 });
 
+describe('photos', () => {
+  const addPhoto = (key: string, position: number) =>
+    app.query(`INSERT INTO user_photos (user_id, storage_key, position) VALUES ($1, $2, $3)`, [
+      a,
+      key,
+      position,
+    ]);
+  const queued = async () =>
+    (await app.query<{ key: string }>('SELECT storage_key AS key FROM photo_erasures ORDER BY 1'))
+      .rows;
+  beforeEach(async () => {
+    await owner.query('TRUNCATE photo_erasures');
+    await addPhoto('one', 0);
+    await addPhoto('two', 1);
+  });
+
+  it('cannot be approved before processing, or rejected without a reason', async () => {
+    const set = (change: string) =>
+      app.query(`UPDATE user_photos SET ${change} WHERE position = 0`);
+    await expect(set(`status = 'approved'`)).rejects.toThrow(/approved_is_processed/);
+    await expect(set(`status = 'rejected'`)).rejects.toThrow(/rejection_has_reason/);
+    await set(`status = 'approved', processed_at = now()`);
+  });
+
+  it('queue their files for erasure when removed, alone or with the account', async () => {
+    await app.query(`DELETE FROM user_photos WHERE storage_key = 'one'`);
+    expect(await queued()).toEqual([{ key: 'one' }]);
+    await app.query('DELETE FROM users WHERE id = $1', [a]);
+    expect(await queued()).toEqual([{ key: 'one' }, { key: 'two' }]);
+  });
+
+  it('are not queued when the removal is rolled back', async () => {
+    const client = await app.connect();
+    await client.query('BEGIN');
+    await client.query('DELETE FROM user_photos');
+    await client.query('ROLLBACK');
+    client.release();
+    expect(await queued()).toEqual([]);
+  });
+
+  it('can be reordered in one statement', async () => {
+    await app.query(
+      'BEGIN; SET CONSTRAINTS ALL DEFERRED; UPDATE user_photos SET position = 1 - position; COMMIT',
+    );
+    const { rows } = await app.query(
+      'SELECT storage_key AS key FROM user_photos ORDER BY position',
+    );
+    expect(rows).toEqual([{ key: 'two' }, { key: 'one' }]);
+  });
+});
+
 describe('moderation trail', () => {
   let reportId: string;
   beforeEach(async () => {

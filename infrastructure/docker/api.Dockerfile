@@ -1,6 +1,7 @@
 # Production API image. Build from the repository root:
 #   docker build -f infrastructure/docker/api.Dockerfile -t nearby-api .
 # The same image runs migrations: docker run ... nearby-api dist/database/migrate.js
+# and the background worker:      docker run ... nearby-api dist/worker.js
 FROM node:24-slim AS build
 RUN npm install --global pnpm@11.13.1
 WORKDIR /repo
