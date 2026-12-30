@@ -1,12 +1,14 @@
 import { type Verification, verificationSchema, verificationStartSchema } from '@nearby/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { request } from '@/services/api';
+import { useInReview } from '../account/api';
 
 const VERIFICATION = ['verification'];
 
 export const useVerification = ({ watch = false } = {}) =>
   useQuery({
     queryKey: VERIFICATION,
+    enabled: !useInReview(),
     queryFn: ({ signal }) =>
       request('/v1/me/verification', { response: verificationSchema, signal }),
     // The provider needs a moment to compare.

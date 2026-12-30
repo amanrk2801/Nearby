@@ -7,6 +7,7 @@ import * as SecureStore from 'expo-secure-store';
 import { Alert, AppState } from 'react-native';
 import * as api from '@/services/api';
 import { press } from '@/testing/press';
+import { MatchesScreen } from '../matching/matches-screen';
 import { answered } from './deck';
 import { timeLeft } from './labels';
 import { NearHomeScreen } from './near-home-screen';
@@ -105,6 +106,7 @@ beforeEach(() => {
       '/v1/me/consents': {
         items: consents.map((purpose) => ({ purpose, noticeVersion: 'v1', grantedAt: '' })),
       },
+      '/v1/matches': { items: [], nextCursor: null },
       '/v1/nearby/deck': { items: deck },
       '/v1/nearby/session': options?.method === 'PUT' ? (session = SESSION) : { session },
     };
@@ -136,6 +138,21 @@ it('waits for the team’s check before offering Nearby', async () => {
   status = 'onboarding';
   await show();
   expect(await screen.findByText('We’re checking your profile')).toBeOnTheScreen();
+});
+
+it('says the same under Matches, and opens both once a photo is approved', async () => {
+  status = 'onboarding';
+  jest.useFakeTimers();
+  try {
+    await show(<MatchesScreen />);
+    expect(await screen.findByText('We’re checking your profile')).toBeOnTheScreen();
+    request.mockClear();
+    status = 'active';
+    await act(() => jest.advanceTimersByTimeAsync(30_000));
+    expect(await screen.findByText('No matches yet')).toBeOnTheScreen();
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 it('sends the grid cell and never the real position', async () => {

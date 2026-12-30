@@ -17,6 +17,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { request } from '@/services/api';
+import { useInReview } from '../account/api';
 import { removeCard } from '../nearby/deck';
 
 export const MATCHES = ['matches'];
@@ -24,6 +25,7 @@ export const MATCHES = ['matches'];
 export const useMatches = () =>
   useInfiniteQuery({
     queryKey: MATCHES,
+    enabled: !useInReview(),
     initialPageParam: '',
     queryFn: ({ pageParam, signal }) =>
       request(`/v1/matches${pageParam && `?cursor=${pageParam}`}`, {

@@ -6,11 +6,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { radius, spacing, useTheme } from '@/theme';
+import { useInReview } from '../account/api';
 import { intentLabel } from '../account/intents';
 import { useOnline } from '../chat/chat-screen';
+import { InReviewTab } from '../home/in-review-tab';
 import { useMatches } from './api';
 
 export function MatchesScreen() {
+  return useInReview() ? <InReviewTab title="Matches" /> : <MatchList />;
+}
+
+function MatchList() {
   const theme = useTheme();
   const { data, error, isPending, isRefetching, refetch, hasNextPage, fetchNextPage } =
     useMatches();

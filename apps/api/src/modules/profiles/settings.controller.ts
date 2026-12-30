@@ -13,7 +13,7 @@ export class SettingsController {
   @Get()
   @ApiContract({
     summary: 'My privacy and notification settings',
-    access: 'active',
+    access: 'signed-in',
     response: settingsSchema,
   })
   get(@CurrentAuth() auth: Auth) {
@@ -23,7 +23,7 @@ export class SettingsController {
   @Patch()
   @ApiContract({
     summary: 'Change some of them',
-    access: 'active',
+    access: 'signed-in',
     body: settingsChangeSchema,
     response: settingsSchema,
   })

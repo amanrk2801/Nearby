@@ -5,6 +5,7 @@ import {
   consentsSchema,
   deletionSchema,
   interestsSchema,
+  type Me,
   meSchema,
   myProfileSchema,
   otpRequestedSchema,
@@ -19,7 +20,15 @@ export const useMe = () =>
   useQuery({
     queryKey: ['me'],
     queryFn: ({ signal }) => request('/v1/me', { response: meSchema, signal }),
+    // Nothing tells the phone that the team has approved a photo, so it asks.
+    refetchInterval: ({ state }) => isInReview(state.data) && 30_000,
   });
+
+const isInReview = (me: Me | undefined) =>
+  me?.status === 'onboarding' && me.onboarding.length === 0;
+
+/** Everything is filled in, but nobody can see this person yet. Other people are off limits. */
+export const useInReview = () => isInReview(useMe().data);
 
 export const useMyProfile = () =>
   useQuery({

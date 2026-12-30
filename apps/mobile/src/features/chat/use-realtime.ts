@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { openRealtime } from '@/services/realtime';
+import { useInReview } from '../account/api';
 import { MATCHES } from '../matching/api';
 import { clearDeck } from '../nearby/deck';
 import { clearLive, setOnline, setTyping } from './live';
@@ -12,7 +13,10 @@ import { readUpTo, receive } from './thread';
 /** Keeps matches and chats up to date while the app is open. Mount once, when signed in. */
 export function useRealtime(): void {
   const queryClient = useQueryClient();
+  // Refused until then, and after a refusal the socket does not try again.
+  const inReview = useInReview();
   useEffect(() => {
+    if (inReview) return;
     const refresh = (...keys: string[][]) => {
       for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey });
     };
@@ -63,5 +67,5 @@ export function useRealtime(): void {
       close?.();
       clearLive();
     };
-  }, [queryClient]);
+  }, [queryClient, inReview]);
 }
