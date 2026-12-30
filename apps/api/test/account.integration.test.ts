@@ -106,6 +106,8 @@ describe('being visible', () => {
     await api.db.query(`UPDATE user_photos SET status = 'pending'`);
     await api.call('put', '/me/interests', me, { ids: [4, 5, 6] }).expect(200);
     expect(await account()).toMatchObject({ status: 'onboarding', onboarding: [] });
+    // Privacy can be chosen before anybody sees the profile.
+    await api.call('patch', '/me/settings', me, { showOnlineStatus: false }).expect(200);
   });
 
   it('is not given back to a suspended account', async () => {

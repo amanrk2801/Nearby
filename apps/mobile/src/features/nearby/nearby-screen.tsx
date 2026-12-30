@@ -3,24 +3,14 @@ import { ActivityIndicator } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Screen } from '@/components/screen';
-import { useMe, usePreferences } from '../account/api';
-import { EmptyTab } from '../home/empty-tab';
+import { useInReview, usePreferences } from '../account/api';
+import { InReviewTab } from '../home/in-review-tab';
 import { useNearbyStatus } from './api';
 import { NearbyOff } from './nearby-off';
 import { NearbyOn } from './nearby-on';
 
 export function NearbyScreen() {
-  const { data: me } = useMe();
-  if (me?.status === 'onboarding') {
-    return (
-      <EmptyTab
-        title="Nearby"
-        heading="We’re checking your profile"
-        text="Our team looks at every profile before others can see it. You can use Nearby once a photo is approved."
-      />
-    );
-  }
-  return <ActiveNearby />;
+  return useInReview() ? <InReviewTab title="Nearby" /> : <ActiveNearby />;
 }
 
 function ActiveNearby() {
